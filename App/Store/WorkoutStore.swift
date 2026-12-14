@@ -686,9 +686,9 @@ final class WorkoutStore {
     /// Результат проверки команды из настроек.
     var shortcutTestResult: String?
 
-    static let shortcutName = "Подход пульс"
+    nonisolated static let shortcutName = "Подход пульс"
     /// Через сколько часов после тренировки ещё имеет смысл забирать замеры командой.
-    static let shortcutWindowHours: Double = 6
+    nonisolated static let shortcutWindowHours: Double = 6
 
     /// Запрашивает доступ к пульсу, калориям и тренировкам. Возвращает true, если включено.
     @discardableResult

@@ -92,7 +92,9 @@ struct BodyPair: View {
     var body: some View {
         let atlas = MuscleAtlas.bundled
         HStack(spacing: 18) {
-            ForEach([("Спереди", atlas.front), ("Сзади", atlas.back)], id: \.0) { title, shapes in
+            ForEach(0..<2, id: \.self) { i in
+                let title = i == 0 ? "Спереди" : "Сзади"
+                let shapes = i == 0 ? atlas.front : atlas.back
                 VStack(spacing: 4) {
                     BodyMap(shapes: shapes, primary: Set(primary), secondary: Set(secondary))
                         .frame(height: height)
@@ -297,11 +299,11 @@ struct MuscleDetailView: View {
 
                 if !main.isEmpty {
                     SectionTitle("Основная нагрузка · \(main.count)")
-                    ForEach(main) { e in ExerciseRow(exercise: e) }
+                    ForEach(main) { e in LibraryExerciseRow(exercise: e) }
                 }
                 if !helps.isEmpty {
                     SectionTitle("Помогает · \(helps.count)")
-                    ForEach(helps) { e in ExerciseRow(exercise: e) }
+                    ForEach(helps) { e in LibraryExerciseRow(exercise: e) }
                 }
             }
             .padding(.horizontal, 18)
@@ -326,7 +328,7 @@ struct MuscleDetailView: View {
 }
 
 /// Строка упражнения со ссылкой на карточку.
-struct ExerciseRow: View {
+struct LibraryExerciseRow: View {
     let exercise: LibraryExercise
     @Environment(WorkoutStore.self) private var store
     @Environment(\.theme) private var theme
@@ -396,7 +398,7 @@ struct ExerciseCatalog: View {
                 Text("\(items.count) " + Fmt.plural(items.count, "упражнение", "упражнения", "упражнений") + " · ✓ — уже в твоей программе")
                     .font(.system(size: 12)).foregroundStyle(theme.mut).padding(.horizontal, 4)
 
-                ForEach(items) { e in ExerciseRow(exercise: e) }
+                ForEach(items) { e in LibraryExerciseRow(exercise: e) }
                 if items.isEmpty {
                     Text("Ничего не найдено").foregroundStyle(theme.mut).frame(maxWidth: .infinity).padding(30)
                 }
