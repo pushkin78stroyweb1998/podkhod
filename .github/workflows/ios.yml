@@ -18,7 +18,11 @@ jobs:
         run: python3 -c "import json;d=json.load(open('App/Resources/program.json'));print([len(x['exercises']) for x in d['days']])"
 
   build:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -70,14 +74,14 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Podkhod-unsigned-ipa
+          name: Podkhod-unsigned-ipa-${{ matrix.runner }}
           path: build/Podkhod-unsigned.ipa
 
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.runner }}
           path: build/shots
           if-no-files-found: ignore
 
@@ -85,7 +89,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: logs
+          name: logs-${{ matrix.runner }}
           path: |
             build/test.log
             build/device.log
