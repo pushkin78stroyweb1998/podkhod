@@ -12,7 +12,7 @@
 - `tools/` — экспорт данных, выбор симулятора, скриншоты, Linux-тесты.
 
 ## Сборка
-Mac не нужен: GitHub Actions (macOS) генерирует проект, гоняет тесты в симуляторе,
+Mac не нужен: Codemagic (`codemagic.yaml`, Mac mini M2, запуск при push в main) или GitHub Actions (macOS, ручной запуск) генерирует проект, гоняет тесты в симуляторе,
 снимает скриншоты 5 тем × 7 экранов и собирает неподписанный `Podkhod-unsigned.ipa`.
 
 Локальная проверка логики без Xcode: `bash tools/linux_test.sh` (Docker, образ `swift:6.1-noble`).
