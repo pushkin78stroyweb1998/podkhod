@@ -10,7 +10,9 @@ final class FakeHealth: HealthProvider {
     var result: HealthStats?
     var asked: [(Date, Date)] = []
     var isAvailable: Bool { true }
-    func requestAuthorization() async -> Bool { true }
+    var isEntitled = true
+    var authError: String?
+    func requestAuthorization() async -> String? { authError }
     func stats(start: Date, end: Date) async -> HealthStats? { asked.append((start, end)); return result }
 }
 
@@ -169,6 +171,64 @@ final class WorkoutStoreTests: XCTestCase {
         XCTAssertEqual(store.record(rec.id)?.health?.avgHeartRate, 120)
         XCTAssertNotNil(store.record(rec.id)?.healthCheckedAt)
         UserDefaults.standard.removeObject(forKey: "healthOn")
+    }
+
+    func testShortcutModeWithoutEntitlement() async {
+        let health = FakeHealth()
+        health.isEntitled = false
+        let store = makeStore(health: health)
+        store.begin(dayID: "A")
+        store.startSet(); clock.advance(40); store.stopSet()
+        clock.advance(1_200)
+        let rec = store.finish()!
+        let ok = await store.enableHealth()
+        XCTAssertTrue(ok)
+        XCTAssertTrue(store.healthViaShortcut)
+        XCTAssertFalse(store.healthKitActive)
+        await store.refreshHealth(rec.id)
+        XCTAssertTrue(health.asked.isEmpty, "без права HealthKit не опрашивается")
+
+        clock.advance(180)
+        let url = store.shortcutURL(for: rec)!.absoluteString
+        XCTAssertTrue(url.hasPrefix("shortcuts://x-callback-url/run-shortcut?name=%D0%9F"))
+        XCTAssertTrue(url.contains("&text=25&"), url)
+        XCTAssertTrue(url.contains("x-success=podkhod%3A%2F%2Fhealth%3Fid%3D\(rec.id.uuidString)"), url)
+        XCTAssertTrue(store.canUseShortcut(for: rec))
+
+        let back = URL(string: "podkhod://health?id=\(rec.id.uuidString)&result=pulse%3D112%2C43%20max%3D151%20kcal%3D1%C2%A0318%2C5")!
+        XCTAssertTrue(store.handleURL(back))
+        let h = store.record(rec.id)?.health
+        XCTAssertEqual(h?.avgHeartRate ?? 0, 112.43, accuracy: 0.001)
+        XCTAssertEqual(h?.maxHeartRate, 151)
+        XCTAssertEqual(h?.activeCalories ?? 0, 1318.5, accuracy: 0.001)
+        XCTAssertEqual(h?.source, "shortcut")
+        XCTAssertNil(store.healthError)
+
+        store.handleURL(URL(string: "podkhod://health?id=\(rec.id.uuidString)&result=")!)
+        XCTAssertNotNil(store.healthError, "пустой ответ — понятная ошибка")
+        XCTAssertEqual(store.record(rec.id)?.health?.maxHeartRate, 151, "пустой ответ не затирает данные")
+        store.healthError = nil
+        store.handleURL(URL(string: "podkhod://health-error?id=test&errorMessage=Not%20found")!)
+        XCTAssertTrue(store.healthError?.contains("Not found") == true)
+        store.handleURL(URL(string: "podkhod://health?id=test&result=pulse%3D80")!)
+        XCTAssertEqual(store.shortcutTestResult, "Команда работает. За последний час: средний пульс 80")
+
+        store.setManualHealth(rec.id, avg: 118, max: nil, kcal: 340, minutes: 55)
+        XCTAssertEqual(store.record(rec.id)?.health?.source, "manual")
+        XCTAssertEqual(store.record(rec.id)?.health?.watchDuration, 3_300)
+        clock.advance(7 * 3_600)
+        XCTAssertFalse(store.canUseShortcut(for: rec))
+        UserDefaults.standard.removeObject(forKey: "healthOn")
+    }
+
+    func testHealthKitErrorIsShown() async {
+        let health = FakeHealth()
+        health.authError = "Missing com.apple.developer.healthkit entitlement."
+        let store = makeStore(health: health)
+        let ok = await store.enableHealth()
+        XCTAssertFalse(ok)
+        XCTAssertFalse(store.healthEnabled)
+        XCTAssertTrue(store.healthError?.contains("entitlement") == true)
     }
 
     func testStartStopRecordsDurationAndMovesToNextSet() {

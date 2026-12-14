@@ -10,7 +10,7 @@ enum DemoSeed {
         switch screen {
         case "atlas", "muscle", "exercise": return 1
         case "history": return 2
-        case "settings", "plan", "library": return 3
+        case "settings", "plan", "library", "healthsetup": return 3
         default: return 0
         }
     }
@@ -20,6 +20,7 @@ enum DemoSeed {
         switch screen {
         case "plan": return [.plan, .day("A")]
         case "library": return [.plan, .day("A"), .library(pickFor: "A")]
+        case "healthsetup": return [.shortcutSetup]
         default: return []
         }
     }
@@ -39,7 +40,8 @@ enum DemoSeed {
 
     static func storeIfRequested() -> WorkoutStore? {
         guard let screen else { return nil }
-        let store = WorkoutStore(library: .bundled, plan: .bundledDefault, fileURL: nil, effects: SilentEffects())
+        let store = WorkoutStore(library: .bundled, plan: .bundledDefault, fileURL: nil, effects: SilentEffects(),
+                                 health: DemoHealth())
         UserDefaults.standard.set(true, forKey: "healthOn")
         seed(store, screen: screen)
         return store
@@ -79,9 +81,9 @@ enum DemoSeed {
             ], prs: [])
         var hA = recA, hB = recB
         hA.health = HealthStats(avgHeartRate: 112, maxHeartRate: 151, minHeartRate: 78, activeCalories: 318,
-                                watchDuration: 3_160, watchActivity: "Силовая тренировка", fromWatchWorkout: true)
+                                watchDuration: nil, watchActivity: nil, fromWatchWorkout: false, source: "shortcut")
         hB.health = HealthStats(avgHeartRate: 108, maxHeartRate: 146, minHeartRate: 74, activeCalories: 296,
-                                watchDuration: 3_050, watchActivity: "Силовая тренировка", fromWatchWorkout: true)
+                                watchDuration: nil, watchActivity: nil, fromWatchWorkout: false, source: "shortcut")
         store.mutate { $0.history = [hA, hB] }
 
         guard opensWorkout else { return }
@@ -127,12 +129,21 @@ enum DemoSeed {
             store.mutate { st in
                 if let i = st.history.firstIndex(where: { $0.id == rec.id }) {
                     st.history[i].health = HealthStats(avgHeartRate: 117, maxHeartRate: 158, minHeartRate: 81, activeCalories: 342,
-                                                       watchDuration: 3_150, watchActivity: "Силовая тренировка",
-                                                       fromWatchWorkout: true)
+                                                       watchDuration: nil, watchActivity: nil,
+                                                       fromWatchWorkout: false, source: "shortcut")
                     st.history[i].healthCheckedAt = Date()
                 }
             }
             store.summary = store.record(rec.id)
         }
     }
+}
+
+/// Как на iPhone с бесплатным Apple ID: «Здоровье» есть, права HealthKit нет — режим «Команды».
+@MainActor
+final class DemoHealth: HealthProvider {
+    var isAvailable: Bool { true }
+    var isEntitled: Bool { false }
+    func requestAuthorization() async -> String? { nil }
+    func stats(start: Date, end: Date) async -> HealthStats? { nil }
 }

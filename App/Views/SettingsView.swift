@@ -126,6 +126,21 @@ struct SettingsView: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
                         divider
+                        if store.healthViaShortcut {
+                            NavigationLink(value: SettingsRoute.shortcutSetup) {
+                                navRow("Настроить команду «\(WorkoutStore.shortcutName)»", detail: nil)
+                            }
+                            .buttonStyle(.plain)
+                            divider
+                        }
+                        if let error = store.healthError {
+                            Text(error)
+                                .font(.system(size: 13))
+                                .foregroundStyle(theme.stop)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, 14)
+                                .padding(.top, 12)
+                        }
                         Text(healthHelp)
                             .font(.system(size: 13))
                             .foregroundStyle(theme.mut)
@@ -159,6 +174,7 @@ struct SettingsView: View {
                 case .plan: PlanEditorView()
                 case .day(let id): DayEditorView(dayID: id)
                 case .library(let pickFor): LibraryView(pickFor: pickFor)
+                case .shortcutSetup: ShortcutSetupView()
                 }
             }
             .alert("Очистить историю?", isPresented: $confirmClearHistory) {
@@ -173,6 +189,9 @@ struct SettingsView: View {
 
     private var healthHelp: String {
         if !store.healthAvailable { return "«Здоровье» недоступно на этом устройстве." }
+        if store.healthViaShortcut {
+            return "Бесплатный Apple ID не даёт приложениям прямой доступ к «Здоровью» — это ограничение Apple. Поэтому пульс и калории забирает системное приложение «Команды»: один раз создай команду (около 5 минут). Как пользоваться: в начале тренировки запусти на часах «Тренировка» → «Силовая тренировка», в конце заверши её, затем на экране «Готово!» нажми «Забрать». Пульс и калории всегда можно ввести вручную."
+        }
         return "Как пользоваться: в начале тренировки запусти на часах приложение «Тренировка» → «Силовая тренировка», в конце заверши её. Подходы отмечай в «Подходе» на iPhone. После завершения приложение найдёт тренировку часов в «Здоровье» и сохранит в историю пульс, калории и время. Сигнал конца отдыха приходит на часы, когда iPhone заблокирован."
     }
 

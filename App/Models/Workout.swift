@@ -62,6 +62,8 @@ struct HealthStats: Codable, Hashable {
     var watchActivity: String?
     /// true — данные взяты из тренировки Apple Watch; false — из замеров «Здоровья» за то же время.
     var fromWatchWorkout: Bool
+    /// Откуда данные: nil — «Здоровье» напрямую, "shortcut" — через «Команды», "manual" — введено вручную.
+    var source: String? = nil
 
     var isEmpty: Bool { avgHeartRate == nil && activeCalories == nil && watchDuration == nil }
 }

@@ -45,7 +45,10 @@ final class SilentEffects: WorkoutEffects {
 @MainActor
 protocol HealthProvider: AnyObject {
     var isAvailable: Bool { get }
-    func requestAuthorization() async -> Bool
+    /// Есть ли у подписи приложения право на HealthKit. С бесплатным Apple ID — нет.
+    var isEntitled: Bool { get }
+    /// nil — доступ запрошен; иначе текст ошибки iOS.
+    func requestAuthorization() async -> String?
     func stats(start: Date, end: Date) async -> HealthStats?
 }
 
@@ -651,7 +654,7 @@ final class WorkoutStore {
         restEndedAt = nil
         summary = hasAny ? record : nil
         effects.activity(nil)
-        if hasAny, healthEnabled {
+        if hasAny, healthKitActive {
             let id = record.id
             Task { [weak self] in
                 // Часы досылают тренировку в «Здоровье» с задержкой: пробуем сразу и ещё дважды.
@@ -672,14 +675,37 @@ final class WorkoutStore {
 
     var healthAvailable: Bool { health?.isAvailable ?? false }
 
-    /// Запрашивает доступ к пульсу, калориям и тренировкам. Возвращает true, если запрос прошёл.
+    /// Без права на HealthKit (бесплатный Apple ID) пульс берётся через приложение «Команды».
+    var healthViaShortcut: Bool { !(health?.isEntitled ?? false) }
+
+    /// Автоматический поиск в «Здоровье» работает только при прямом доступе.
+    var healthKitActive: Bool { healthEnabled && !healthViaShortcut }
+
+    /// Текст ошибки для пользователя (показывается алертом).
+    var healthError: String?
+    /// Результат проверки команды из настроек.
+    var shortcutTestResult: String?
+
+    static let shortcutName = "Подход пульс"
+    /// Через сколько часов после тренировки ещё имеет смысл забирать замеры командой.
+    static let shortcutWindowHours: Double = 6
+
+    /// Запрашивает доступ к пульсу, калориям и тренировкам. Возвращает true, если включено.
     @discardableResult
     func enableHealth() async -> Bool {
         guard let health, health.isAvailable else { return false }
-        let ok = await health.requestAuthorization()
-        UserDefaults.standard.set(ok, forKey: "healthOn")
-        if ok { await refreshPendingHealth() }
-        return ok
+        if healthViaShortcut {
+            UserDefaults.standard.set(true, forKey: "healthOn")
+            return true
+        }
+        if let error = await health.requestAuthorization() {
+            UserDefaults.standard.set(false, forKey: "healthOn")
+            healthError = "iOS не дала доступ к «Здоровью»: \(error)"
+            return false
+        }
+        UserDefaults.standard.set(true, forKey: "healthOn")
+        await refreshPendingHealth()
+        return true
     }
 
     func disableHealth() {
@@ -688,7 +714,7 @@ final class WorkoutStore {
 
     /// Ищет пульс и калории за время тренировки и сохраняет их в запись истории.
     func refreshHealth(_ id: UUID) async {
-        guard healthEnabled, let health, let rec = record(id) else { return }
+        guard healthKitActive, let health, let rec = record(id) else { return }
         healthLoading = true
         let stats = await health.stats(start: rec.date, end: rec.end)
         healthLoading = false
@@ -705,10 +731,113 @@ final class WorkoutStore {
 
     /// Дозагружает данные часов для тренировок последних трёх дней, где их ещё нет.
     func refreshPendingHealth() async {
-        guard healthEnabled else { return }
+        guard healthKitActive else { return }
         let cutoff = now().addingTimeInterval(-3 * 86_400)
         let ids = state.history.filter { $0.date > cutoff && $0.health?.fromWatchWorkout != true }.map(\.id)
         for id in ids { await refreshHealth(id) }
+    }
+
+    // MARK: Пульс через «Команды»
+
+    /// Можно ли ещё забрать замеры командой (окно «последние N минут» считается от начала тренировки).
+    func canUseShortcut(for record: WorkoutRecord) -> Bool {
+        now().timeIntervalSince(record.end) < Self.shortcutWindowHours * 3_600
+    }
+
+    /// Ссылка, которая запускает команду и возвращает её вывод в приложение.
+    /// Вход команды — сколько минут назад началась тренировка.
+    func shortcutURL(for record: WorkoutRecord?) -> URL? {
+        let minutes = record.map { Int((now().timeIntervalSince($0.date) / 60).rounded(.up)) + 1 } ?? 60
+        let id = record?.id.uuidString ?? "test"
+        func callback(_ path: String) -> String { "podkhod://\(path)?id=\(id)" }
+        let items: [(String, String)] = [
+            ("name", Self.shortcutName), ("input", "text"), ("text", String(max(1, minutes))),
+            ("x-success", callback("health")), ("x-error", callback("health-error")), ("x-cancel", callback("health-cancel")),
+        ]
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        let query = items.map { k, v in "\(k)=\(v.addingPercentEncoding(withAllowedCharacters: allowed) ?? v)" }
+            .joined(separator: "&")
+        return URL(string: "shortcuts://x-callback-url/run-shortcut?" + query)
+    }
+
+    /// Разбирает вывод команды: «pulse=112,4 max=151 kcal=318».
+    nonisolated static func parseShortcutResult(_ text: String) -> HealthStats? {
+        func value(_ keys: [String]) -> Double? {
+            for key in keys {
+                let pattern = "\(key)\\s*[=:]\\s*([0-9][0-9\\s\u{00A0}\u{202F}]*(?:[.,][0-9]+)?)"
+                guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+                      let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+                      let r = Range(m.range(at: 1), in: text) else { continue }
+                let cleaned = text[r].filter { !$0.isWhitespace }.replacingOccurrences(of: ",", with: ".")
+                if let v = Double(cleaned), v > 0 { return v }
+            }
+            return nil
+        }
+        let stats = HealthStats(avgHeartRate: value(["pulse", "пульс"]), maxHeartRate: value(["max", "макс"]),
+                                minHeartRate: nil, activeCalories: value(["kcal", "ккал"]),
+                                watchDuration: nil, watchActivity: nil, fromWatchWorkout: false, source: "shortcut")
+        return stats.isEmpty ? nil : stats
+    }
+
+    /// Обрабатывает возврат из «Команд»: podkhod://health?id=…&result=…
+    @discardableResult
+    func handleURL(_ url: URL) -> Bool {
+        guard url.scheme == "podkhod" else { return false }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func q(_ name: String) -> String? { items.first { $0.name == name }?.value }
+        let id = q("id") ?? ""
+        switch url.host {
+        case "health":
+            let result = q("result") ?? ""
+            guard let stats = Self.parseShortcutResult(result) else {
+                let shown = result.isEmpty ? "пусто" : "«\(result.prefix(120))»"
+                healthError = "Команда «\(Self.shortcutName)» не вернула пульс и калории (ответ: \(shown)). Проверь, что часы синхронизировались, и шаги настройки команды."
+                return true
+            }
+            if id == "test" {
+                shortcutTestResult = "Команда работает. За последний час: " + Self.describe(stats)
+            } else if let uuid = UUID(uuidString: id) {
+                setHealth(uuid, stats)
+            }
+        case "health-error":
+            healthError = "Команда «\(Self.shortcutName)» не выполнилась: \(q("errorMessage") ?? "неизвестная ошибка"). Если команды нет — создай её по инструкции в настройках."
+        default:
+            break
+        }
+        return true
+    }
+
+    /// Пульс и калории, введённые вручную с итогов тренировки на часах.
+    func setManualHealth(_ id: UUID, avg: Double?, max: Double?, kcal: Double?, minutes: Double?) {
+        let stats = HealthStats(avgHeartRate: avg, maxHeartRate: max, minHeartRate: nil, activeCalories: kcal,
+                                watchDuration: minutes.map { $0 * 60 }, watchActivity: nil,
+                                fromWatchWorkout: false, source: "manual")
+        if stats.isEmpty {
+            mutate { st in
+                if let i = st.history.firstIndex(where: { $0.id == id }) { st.history[i].health = nil }
+            }
+            if summary?.id == id { summary = record(id) }
+        } else {
+            setHealth(id, stats)
+        }
+    }
+
+    private func setHealth(_ id: UUID, _ stats: HealthStats) {
+        mutate { st in
+            guard let i = st.history.firstIndex(where: { $0.id == id }) else { return }
+            st.history[i].health = stats
+            st.history[i].healthCheckedAt = now()
+        }
+        if summary?.id == id { summary = record(id) }
+    }
+
+    nonisolated static func describe(_ h: HealthStats) -> String {
+        var parts: [String] = []
+        if let v = h.avgHeartRate { parts.append("средний пульс \(Int(v.rounded()))") }
+        if let v = h.maxHeartRate { parts.append("максимальный \(Int(v.rounded()))") }
+        if let v = h.activeCalories { parts.append("\(Int(v.rounded())) ккал") }
+        return parts.joined(separator: ", ")
     }
 
     func discardActive() {

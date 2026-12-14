@@ -13,13 +13,21 @@ final class HealthKitProvider: HealthProvider {
         [HKObjectType.workoutType(), HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
     }
 
-    func requestAuthorization() async -> Bool {
-        guard isAvailable else { return false }
+    /// Право на HealthKit есть в профиле подписи? С бесплатным Apple ID Apple его не выдаёт.
+    /// В симуляторе профиля нет — считаем, что право есть.
+    let isEntitled: Bool = {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url) else { return true }
+        return String(decoding: data, as: UTF8.self).contains("com.apple.developer.healthkit")
+    }()
+
+    func requestAuthorization() async -> String? {
+        guard isAvailable else { return "«Здоровье» недоступно на этом устройстве" }
         do {
             try await store.requestAuthorization(toShare: [], read: readTypes)
-            return true
+            return nil
         } catch {
-            return false
+            return error.localizedDescription
         }
     }
 

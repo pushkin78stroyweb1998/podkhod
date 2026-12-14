@@ -39,6 +39,9 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         NSSupportsLiveActivities: true
+        CFBundleURLTypes:
+          - CFBundleURLName: ru.lst.podkhod
+            CFBundleURLSchemes: [podkhod]
         ITSAppUsesNonExemptEncryption: false
         NSHealthShareUsageDescription: "Подход читает пульс, активные калории и тренировки Apple Watch, чтобы показать их в итогах и истории тренировок."
     entitlements:

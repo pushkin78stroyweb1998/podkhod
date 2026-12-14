@@ -17,7 +17,8 @@ import Foundation
 }
 @MainActor final class HealthKitProvider: HealthProvider {
   var isAvailable: Bool { false }
-  func requestAuthorization() async -> Bool { false }
+  var isEntitled: Bool { false }
+  func requestAuthorization() async -> String? { "stub" }
   func stats(start: Date, end: Date) async -> HealthStats? { nil }
 }
 func loadTestLibrary() -> ExerciseLibrary {

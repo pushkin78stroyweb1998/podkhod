@@ -45,6 +45,7 @@ struct RootView: View {
         .environment(\.theme, theme)
         .preferredColorScheme(theme.isDark ? .dark : .light)
         .onReceive(ticker) { _ in store.tick() }
+        .onOpenURL { url in store.handleURL(url) }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
                 store.tick()
