@@ -41,25 +41,40 @@ final class SilentEffects: WorkoutEffects {
     func activity(_ snapshot: ActivitySnapshot?) { lastActivity = snapshot }
 }
 
+/// Источник пульса и калорий (HealthKit на устройстве, заглушка в тестах).
+@MainActor
+protocol HealthProvider: AnyObject {
+    var isAvailable: Bool { get }
+    func requestAuthorization() async -> Bool
+    func stats(start: Date, end: Date) async -> HealthStats?
+}
+
 @MainActor
 @Observable
 final class WorkoutStore {
-    let baseProgram: Program
+    let library: ExerciseLibrary
+    let defaultPlan: Plan
     private(set) var state: PersistedState
     /// Итог только что завершённой тренировки (показывается на экране «Готово!»).
     var summary: WorkoutRecord?
     /// Момент окончания последнего отдыха — для подсказки «Отдых окончен!».
     private(set) var restEndedAt: Date?
+    /// Идёт поиск данных Apple Watch.
+    private(set) var healthLoading = false
 
     @ObservationIgnored let effects: WorkoutEffects
+    @ObservationIgnored var health: HealthProvider?
     @ObservationIgnored private let fileURL: URL?
     @ObservationIgnored var now: () -> Date
     @ObservationIgnored private var lastTickSecond: Int?
 
-    init(program: Program, fileURL: URL?, effects: WorkoutEffects, now: @escaping () -> Date = Date.init) {
-        self.baseProgram = program
+    init(library: ExerciseLibrary, plan: Plan, fileURL: URL?, effects: WorkoutEffects,
+         health: HealthProvider? = nil, now: @escaping () -> Date = Date.init) {
+        self.library = library
+        self.defaultPlan = plan
         self.fileURL = fileURL
         self.effects = effects
+        self.health = health
         self.now = now
         if let fileURL, let data = try? Data(contentsOf: fileURL),
            let saved = try? JSONDecoder().decode(PersistedState.self, from: data) {
@@ -67,10 +82,12 @@ final class WorkoutStore {
         } else {
             self.state = PersistedState()
         }
+        migrateLegacy()
     }
 
     static func live() -> WorkoutStore {
-        WorkoutStore(program: .bundled, fileURL: defaultURL(), effects: LiveEffects())
+        WorkoutStore(library: .bundled, plan: .bundledDefault, fileURL: defaultURL(), effects: LiveEffects(),
+                     health: HealthKitProvider())
     }
 
     static func defaultURL() -> URL {
@@ -98,49 +115,155 @@ final class WorkoutStore {
         }
     }
 
+    /// Версия 1.0 хранила упражнения под кодами «А1»…«Б7» и правки отдельно (overrides).
+    private func migrateLegacy() {
+        let map = library.legacyIDs
+        func fix(_ id: String) -> String { map[id] ?? id }
+        func fixLogs(_ logs: [String: [SetLog]]) -> [String: [SetLog]] {
+            Dictionary(logs.map { (fix($0.key), $0.value) }, uniquingKeysWith: { a, _ in a })
+        }
+        let needs = state.history.contains { $0.logs.keys.contains { map[$0] != nil } }
+            || (state.active?.logs.keys.contains { map[$0] != nil } ?? false)
+            || !state.overrides.isEmpty
+        guard needs else { return }
+        var st = state
+        st.history = st.history.map { r in
+            var r = r
+            r.logs = fixLogs(r.logs)
+            r.prs = r.prs.map { var p = $0; p.exerciseID = fix(p.exerciseID); return p }
+            return r
+        }
+        if var a = st.active {
+            a.logs = fixLogs(a.logs)
+            if let c = a.current { a.current = SetRef(exerciseID: fix(c.exerciseID), index: c.index) }
+            st.active = a
+        }
+        if !st.overrides.isEmpty {
+            var plan = st.plan ?? defaultPlan
+            for (key, o) in st.overrides {
+                let id = fix(key)
+                for di in plan.days.indices {
+                    for ii in plan.days[di].items.indices where plan.days[di].items[ii].exerciseID == id {
+                        if let v = o.sets { plan.days[di].items[ii].sets = v }
+                        if let v = o.reps, !v.isEmpty { plan.days[di].items[ii].reps = v }
+                        if let v = o.rest { plan.days[di].items[ii].rest = v }
+                    }
+                }
+            }
+            st.plan = plan
+            st.overrides = [:]
+        }
+        state = st
+        persist()
+    }
+
     // MARK: - Program
 
-    var program: Program {
-        Program(days: baseProgram.days.map(applyOverrides))
-    }
+    var plan: Plan { state.plan ?? defaultPlan }
 
-    private func applyOverrides(_ day: TrainingDay) -> TrainingDay {
-        var day = day
-        day.exercises = day.exercises.map { ex in
-            var ex = ex
-            if let o = state.overrides[ex.id] {
-                if let v = o.sets { ex.sets = v }
-                if let v = o.reps, !v.isEmpty { ex.reps = v }
-                if let v = o.rest { ex.rest = v }
-            }
-            return ex
-        }
-        return day
-    }
+    var program: Program { Program.build(plan, library: library) }
+
+    var isCustomPlan: Bool { state.plan != nil && state.plan != defaultPlan }
 
     func day(_ id: String) -> TrainingDay {
         let days = program.days
-        return days.first { $0.id == id } ?? days[0]
+        if let d = days.first(where: { $0.id == id }) { return d }
+        return days.first ?? TrainingDay(id: id, letter: "А", title: "Тренировка", subtitle: "", exercises: [])
     }
 
+    func hasDay(_ id: String) -> Bool { plan.days.contains { $0.id == id } }
+
+    /// Упражнение с параметрами из текущей тренировки (или любого дня программы, или из библиотеки).
     func exercise(_ id: String) -> Exercise? {
-        for d in program.days {
+        let days = program.days
+        if let a = state.active, let d = days.first(where: { $0.id == a.dayID }),
+           let e = d.exercises.first(where: { $0.id == id }) { return e }
+        for d in days {
             if let e = d.exercises.first(where: { $0.id == id }) { return e }
         }
-        return nil
+        return library.get(id).map { Exercise($0) }
     }
 
-    func setOverride(_ exerciseID: String, sets: Int? = nil, reps: String? = nil, rest: Int? = nil) {
+    // MARK: - Plan editing
+
+    private func editPlan(_ body: (inout Plan) -> Void) {
+        var p = plan
+        body(&p)
         mutate { st in
-            var o = st.overrides[exerciseID] ?? ExerciseOverride()
-            if let sets { o.sets = max(1, min(10, sets)) }
-            if let reps { o.reps = reps }
-            if let rest { o.rest = max(15, min(600, rest)) }
-            st.overrides[exerciseID] = o
-            if let sets, var s = st.active, var arr = s.logs[exerciseID] {
-                while arr.count < sets { arr.append(SetLog()) }
-                s.logs[exerciseID] = arr
+            st.plan = p
+            // Новые упражнения текущей тренировки получают строки подходов.
+            if var s = st.active, let d = p.days.first(where: { $0.id == s.dayID }) {
+                for item in d.items {
+                    var arr = s.logs[item.exerciseID] ?? []
+                    while arr.count < item.sets { arr.append(SetLog()) }
+                    s.logs[item.exerciseID] = arr
+                }
                 st.active = s
+            }
+        }
+    }
+
+    @discardableResult
+    func addDay() -> String {
+        let id = "d" + UUID().uuidString.prefix(8).lowercased()
+        editPlan { p in
+            let letter = Plan.letter(at: p.days.count)
+            p.days.append(PlanDay(id: id, title: "День \(letter)", items: []))
+        }
+        return id
+    }
+
+    func removeDay(_ id: String) {
+        guard plan.days.count > 1 else { return }
+        if state.active?.dayID == id { discardActive() }
+        editPlan { $0.days.removeAll { $0.id == id } }
+    }
+
+    func moveDays(from: IndexSet, to: Int) {
+        editPlan { $0.days.moveItems(from: from, to: to) }
+    }
+
+    func renameDay(_ id: String, _ title: String) {
+        editPlan { p in
+            if let i = p.days.firstIndex(where: { $0.id == id }) { p.days[i].title = title }
+        }
+    }
+
+    func addExercise(_ exerciseID: String, to dayID: String) {
+        guard let lib = library.get(exerciseID) else { return }
+        editPlan { p in
+            guard let i = p.days.firstIndex(where: { $0.id == dayID }),
+                  !p.days[i].items.contains(where: { $0.exerciseID == exerciseID }) else { return }
+            p.days[i].items.append(PlanItem(lib))
+        }
+    }
+
+    func removeExercise(_ exerciseID: String, from dayID: String) {
+        editPlan { p in
+            if let i = p.days.firstIndex(where: { $0.id == dayID }) { p.days[i].items.removeAll { $0.exerciseID == exerciseID } }
+        }
+    }
+
+    func moveExercises(in dayID: String, from: IndexSet, to: Int) {
+        editPlan { p in
+            if let i = p.days.firstIndex(where: { $0.id == dayID }) { p.days[i].items.moveItems(from: from, to: to) }
+        }
+    }
+
+    func contains(_ exerciseID: String, dayID: String) -> Bool {
+        plan.days.first { $0.id == dayID }?.items.contains { $0.exerciseID == exerciseID } ?? false
+    }
+
+    /// Меняет подходы/повторы/отдых упражнения в дне (по умолчанию — в текущей тренировке или во всех днях).
+    func setOverride(_ exerciseID: String, dayID: String? = nil, sets: Int? = nil, reps: String? = nil, rest: Int? = nil) {
+        let target = dayID ?? (state.active.flatMap { contains(exerciseID, dayID: $0.dayID) ? $0.dayID : nil })
+        editPlan { p in
+            for di in p.days.indices where target == nil || p.days[di].id == target {
+                for ii in p.days[di].items.indices where p.days[di].items[ii].exerciseID == exerciseID {
+                    if let sets { p.days[di].items[ii].sets = max(1, min(10, sets)) }
+                    if let reps { p.days[di].items[ii].reps = reps }
+                    if let rest { p.days[di].items[ii].rest = max(15, min(600, rest)) }
+                }
             }
         }
     }
@@ -148,10 +271,14 @@ final class WorkoutStore {
     func adjustRestTarget(_ exerciseID: String, _ delta: Int) {
         guard let ex = exercise(exerciseID) else { return }
         setOverride(exerciseID, rest: ex.rest + delta)
+        if case .stopped = phase, currentExerciseID == exerciseID, let updated = exercise(exerciseID) {
+            mutate { $0.active?.phase = .stopped(restTarget: updated.rest) }
+        }
     }
 
     func resetProgram() {
-        mutate { $0.overrides = [:] }
+        if let a = state.active, !defaultPlan.days.contains(where: { $0.id == a.dayID }) { discardActive() }
+        mutate { $0.plan = nil; $0.overrides = [:] }
     }
 
     // MARK: - Session access
@@ -246,6 +373,26 @@ final class WorkoutStore {
     func lastRecord(dayID: String) -> WorkoutRecord? { state.history.last { $0.dayID == dayID } }
 
     func lastDate(dayID: String) -> Date? { lastRecord(dayID: dayID)?.date }
+
+    func title(of record: WorkoutRecord) -> String {
+        hasDay(record.dayID) ? day(record.dayID).title : (record.dayTitle ?? "Тренировка")
+    }
+
+    func letter(of record: WorkoutRecord) -> String {
+        hasDay(record.dayID) ? day(record.dayID).letter : (record.dayLetter ?? "•")
+    }
+
+    /// Упражнения записи истории: в порядке дня программы, затем остальные.
+    func exercises(of record: WorkoutRecord) -> [Exercise] {
+        let done = Set(record.logs.filter { $0.value.contains(where: \.done) }.keys)
+        var result: [Exercise] = []
+        if hasDay(record.dayID) {
+            result = day(record.dayID).exercises.filter { done.contains($0.id) }
+        }
+        let rest = done.subtracting(result.map(\.id)).sorted()
+        result += rest.compactMap { exercise($0) }
+        return result
+    }
 
     /// Подход прошлой тренировки (того же дня) с тем же номером.
     func lastLog(_ exerciseID: String, _ index: Int) -> SetLog? {
@@ -460,7 +607,8 @@ final class WorkoutStore {
             }
         }
         let record = WorkoutRecord(dayID: s.dayID, date: start, duration: max(0, now().timeIntervalSince(start)),
-                                   restTotal: s.restTotal, plannedSets: d.totalSets, logs: s.logs, prs: prs)
+                                   restTotal: s.restTotal, plannedSets: d.totalSets, logs: s.logs, prs: prs,
+                                   dayTitle: d.title, dayLetter: d.letter)
         let hasAny = record.doneSets > 0
         mutate { st in
             if hasAny { st.history.append(record) }
@@ -469,7 +617,64 @@ final class WorkoutStore {
         restEndedAt = nil
         summary = hasAny ? record : nil
         effects.activity(nil)
+        if hasAny, healthEnabled {
+            let id = record.id
+            Task { [weak self] in
+                // Часы досылают тренировку в «Здоровье» с задержкой: пробуем сразу и ещё дважды.
+                for delay in [0, 20, 60] as [UInt64] {
+                    if delay > 0 { try? await Task.sleep(nanoseconds: delay * 1_000_000_000) }
+                    guard let self else { return }
+                    await self.refreshHealth(id)
+                    if self.record(id)?.health?.fromWatchWorkout == true { return }
+                }
+            }
+        }
         return hasAny ? record : nil
+    }
+
+    // MARK: - Apple Watch / «Здоровье»
+
+    var healthEnabled: Bool { UserDefaults.standard.bool(forKey: "healthOn") && health != nil }
+
+    var healthAvailable: Bool { health?.isAvailable ?? false }
+
+    /// Запрашивает доступ к пульсу, калориям и тренировкам. Возвращает true, если запрос прошёл.
+    @discardableResult
+    func enableHealth() async -> Bool {
+        guard let health, health.isAvailable else { return false }
+        let ok = await health.requestAuthorization()
+        UserDefaults.standard.set(ok, forKey: "healthOn")
+        if ok { await refreshPendingHealth() }
+        return ok
+    }
+
+    func disableHealth() {
+        UserDefaults.standard.set(false, forKey: "healthOn")
+    }
+
+    /// Ищет пульс и калории за время тренировки и сохраняет их в запись истории.
+    func refreshHealth(_ id: UUID) async {
+        guard healthEnabled, let health, let rec = record(id) else { return }
+        healthLoading = true
+        let stats = await health.stats(start: rec.date, end: rec.end)
+        healthLoading = false
+        mutate { st in
+            guard let i = st.history.firstIndex(where: { $0.id == id }) else { return }
+            if let stats, !stats.isEmpty,
+               st.history[i].health?.fromWatchWorkout != true || stats.fromWatchWorkout {
+                st.history[i].health = stats
+            }
+            st.history[i].healthCheckedAt = now()
+        }
+        if summary?.id == id { summary = record(id) }
+    }
+
+    /// Дозагружает данные часов для тренировок последних трёх дней, где их ещё нет.
+    func refreshPendingHealth() async {
+        guard healthEnabled else { return }
+        let cutoff = now().addingTimeInterval(-3 * 86_400)
+        let ids = state.history.filter { $0.date > cutoff && $0.health?.fromWatchWorkout != true }.map(\.id)
+        for id in ids { await refreshHealth(id) }
     }
 
     func discardActive() {

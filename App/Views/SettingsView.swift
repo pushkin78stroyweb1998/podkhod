@@ -14,10 +14,11 @@ struct SettingsView: View {
     @AppStorage("liveActivityOn") private var liveActivityOn = true
     @State private var notificationsDenied = false
     @State private var confirmClearHistory = false
-    @State private var confirmResetProgram = false
+    @AppStorage("healthOn") private var healthOn = false
+    @State private var path: [SettingsRoute] = DemoSeed.settingsPath
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Настройки")
@@ -101,17 +102,35 @@ struct SettingsView: View {
 
                     SectionTitle("Программа")
                     VStack(spacing: 0) {
-                        ForEach(store.program.days) { d in
-                            NavigationLink(value: d.id) {
-                                navRow("Изменить «\(d.title)»", detail: "\(d.exercises.count) упр.")
-                            }
-                            .buttonStyle(.plain)
-                            divider
-                        }
-                        Button { confirmResetProgram = true } label: {
-                            navRow("Вернуть программу по умолчанию", detail: nil, color: theme.stop)
+                        NavigationLink(value: SettingsRoute.plan) {
+                            navRow("Мои тренировки", detail: "\(store.program.days.count) " + Fmt.plural(store.program.days.count, "день", "дня", "дней"))
                         }
                         .buttonStyle(.plain)
+                        divider
+                        NavigationLink(value: SettingsRoute.library(pickFor: nil)) {
+                            navRow("Библиотека упражнений", detail: "\(store.library.exercises.count)")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .card(radius: 16)
+
+                    SectionTitle("Apple Watch и Здоровье")
+                    VStack(alignment: .leading, spacing: 0) {
+                        Toggle(isOn: Binding(get: { healthOn }, set: { on in
+                            if on { Task { await store.enableHealth() } } else { store.disableHealth() }
+                        })) {
+                            Text("Пульс и калории с часов").font(.system(size: 15)).foregroundStyle(theme.fg)
+                        }
+                        .tint(theme.acc)
+                        .disabled(!store.healthAvailable)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        divider
+                        Text(healthHelp)
+                            .font(.system(size: 13))
+                            .foregroundStyle(theme.mut)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(14)
                     }
                     .card(radius: 16)
 
@@ -135,8 +154,12 @@ struct SettingsView: View {
             }
             .themedTab()
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: String.self) { dayID in
-                ProgramEditView(dayID: dayID)
+            .navigationDestination(for: SettingsRoute.self) { route in
+                switch route {
+                case .plan: PlanEditorView()
+                case .day(let id): DayEditorView(dayID: id)
+                case .library(let pickFor): LibraryView(pickFor: pickFor)
+                }
             }
             .alert("Очистить историю?", isPresented: $confirmClearHistory) {
                 Button("Очистить", role: .destructive) { store.clearHistory() }
@@ -144,14 +167,13 @@ struct SettingsView: View {
             } message: {
                 Text("Все сохранённые тренировки будут удалены без возможности восстановления.")
             }
-            .alert("Вернуть программу по умолчанию?", isPresented: $confirmResetProgram) {
-                Button("Вернуть", role: .destructive) { store.resetProgram() }
-                Button("Отмена", role: .cancel) {}
-            } message: {
-                Text("Подходы, повторы и отдых всех упражнений вернутся к исходным значениям.")
-            }
             .task { await refreshNotificationStatus() }
         }
+    }
+
+    private var healthHelp: String {
+        if !store.healthAvailable { return "«Здоровье» недоступно на этом устройстве." }
+        return "Как пользоваться: в начале тренировки запусти на часах приложение «Тренировка» → «Силовая тренировка», в конце заверши её. Подходы отмечай в «Подходе» на iPhone. После завершения приложение найдёт тренировку часов в «Здоровье» и сохранит в историю пульс, калории и время. Сигнал конца отдыха приходит на часы, когда iPhone заблокирован."
     }
 
     private var appVersion: String {
@@ -187,56 +209,5 @@ struct SettingsView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 13)
         .contentShape(Rectangle())
-    }
-}
-
-struct ProgramEditView: View {
-    let dayID: String
-    @Environment(WorkoutStore.self) private var store
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        let day = store.day(dayID)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(day.subtitle).font(.system(size: 14)).foregroundStyle(theme.mut).padding(.horizontal, 4)
-                ForEach(day.exercises) { ex in
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 8) {
-                            NumBadge(text: ex.id, active: false)
-                            Text(ex.name).font(.system(size: 15, weight: .semibold))
-                        }
-                        Stepper(value: Binding(get: { ex.sets }, set: { store.setOverride(ex.id, sets: $0) }), in: 1...10) {
-                            Text("Подходы: \(ex.sets)").font(.system(size: 15))
-                        }
-                        Stepper(value: Binding(get: { ex.rest }, set: { store.setOverride(ex.id, rest: $0) }), in: 15...600, step: 15) {
-                            Text("Отдых: \(Fmt.clock(Double(ex.rest)))").font(.system(size: 15))
-                        }
-                        HStack {
-                            Text("Повторы").font(.system(size: 15))
-                            Spacer()
-                            TextField("8–12", text: Binding(get: { ex.reps }, set: { store.setOverride(ex.id, reps: $0) }))
-                                .multilineTextAlignment(.trailing)
-                                .font(.system(size: 15, weight: .semibold))
-                                .frame(width: 90)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(theme.s2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        }
-                    }
-                    .padding(14)
-                    .card()
-                }
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-        }
-        .foregroundStyle(theme.fg)
-        .tint(theme.acc)
-        .background(theme.bg.ignoresSafeArea())
-        .navigationTitle(day.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-        .scrollDismissesKeyboard(.interactively)
     }
 }

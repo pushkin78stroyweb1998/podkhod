@@ -46,6 +46,7 @@ struct RootView: View {
             if newPhase == .active {
                 store.tick()
                 store.resyncActivity()
+                Task { await store.refreshPendingHealth() }
             }
         }
     }

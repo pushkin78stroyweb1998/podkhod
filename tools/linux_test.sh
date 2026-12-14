@@ -5,6 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 H="${TMPDIR:-/tmp}/podkhod-linux-tests"
 rm -rf "$H"; mkdir -p "$H/Sources/Podkhod" "$H/Tests/PodkhodTests"
 cp "$ROOT"/App/Models/*.swift "$ROOT"/App/Store/WorkoutStore.swift "$ROOT"/App/Store/DemoSeed.swift "$H/Sources/Podkhod/"
+# DemoSeed ссылается только на модели и стор; HealthKitProvider на Linux заменяется заглушкой.
 cat > "$H/Sources/Podkhod/Stub.swift" <<'EOF'
 import Foundation
 @MainActor final class LiveEffects: WorkoutEffects {
@@ -14,19 +15,27 @@ import Foundation
   func feedback(_ kind: FeedbackKind) {}
   func activity(_ snapshot: ActivitySnapshot?) {}
 }
-func loadTestProgram() -> Program {
-  let data = try! Data(contentsOf: URL(fileURLWithPath: "/app/App/Resources/program.json"))
-  return try! JSONDecoder().decode(Program.self, from: data)
+@MainActor final class HealthKitProvider: HealthProvider {
+  var isAvailable: Bool { false }
+  func requestAuthorization() async -> Bool { false }
+  func stats(start: Date, end: Date) async -> HealthStats? { nil }
+}
+func loadTestLibrary() -> ExerciseLibrary {
+  try! ExerciseLibrary.load(from: Data(contentsOf: URL(fileURLWithPath: "/app/App/Resources/library.json")))
+}
+func loadTestPlan() -> Plan {
+  try! Plan.load(from: Data(contentsOf: URL(fileURLWithPath: "/app/App/Resources/plan.json")))
 }
 EOF
 python3 - "$ROOT/Tests/WorkoutStoreTests.swift" "$H/Tests/PodkhodTests/WorkoutStoreTests.swift" <<'EOF'
 import re, sys
 s = open(sys.argv[1]).read()
-s = s.replace("program: .bundled", "program: loadTestProgram()").replace("let p = Program.bundled", "let p = loadTestProgram()")
-s = re.sub(r"        for ex in p.days.flatMap\(\\.exercises\) \{.*?\n        \}\n", "", s, flags=re.S)
+s = s.replace("ExerciseLibrary.bundled", "loadTestLibrary()").replace("Plan.bundledDefault", "loadTestPlan()")
+# Картинки лежат в бандле iOS-приложения — на Linux этот цикл пропускаем.
+s = re.sub(r"        for ex in testLibrary.exercises \{\n            XCTAssertNotNil\(Bundle.*?\n        \}\n", "", s, flags=re.S)
 # Linux XCTest не поддерживает @MainActor-класс тестов: переносим изоляцию на методы.
 s = s.replace("@MainActor\nfinal class WorkoutStoreTests", "final class WorkoutStoreTests")
-s = re.sub(r"    func (test\w+)\(\)( throws)? \{", lambda m: f"    @MainActor func {m.group(1)}() async{m.group(2) or ''} {{", s)
+s = re.sub(r"    func (test\w+)\(\)( async)?( throws)? \{", lambda m: f"    @MainActor func {m.group(1)}() async{m.group(3) or ''} {{", s)
 s = s.replace("    private func makeStore", "    @MainActor private func makeStore")
 s = s.replace("private lazy var fx = SilentEffects()",
               "private var fxBox: SilentEffects?\n    @MainActor private var fx: SilentEffects { if let f = fxBox { return f }; let f = SilentEffects(); fxBox = f; return f }")

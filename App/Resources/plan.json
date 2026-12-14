@@ -1,0 +1,100 @@
+{
+ "days": [
+  {
+   "id": "A",
+   "title": "День А",
+   "items": [
+    {
+     "exerciseID": "a1w",
+     "sets": 4,
+     "reps": "6–10",
+     "rest": 150
+    },
+    {
+     "exerciseID": "a2",
+     "sets": 3,
+     "reps": "8–12",
+     "rest": 120
+    },
+    {
+     "exerciseID": "a3",
+     "sets": 4,
+     "reps": "10–12",
+     "rest": 120
+    },
+    {
+     "exerciseID": "a4d",
+     "sets": 3,
+     "reps": "8–12",
+     "rest": 105
+    },
+    {
+     "exerciseID": "a5",
+     "sets": 3,
+     "reps": "12–15",
+     "rest": 75
+    },
+    {
+     "exerciseID": "a6",
+     "sets": 3,
+     "reps": "10–15",
+     "rest": 75
+    },
+    {
+     "exerciseID": "a7",
+     "sets": 3,
+     "reps": "15–20",
+     "rest": 60
+    }
+   ]
+  },
+  {
+   "id": "B",
+   "title": "День Б",
+   "items": [
+    {
+     "exerciseID": "b1",
+     "sets": 4,
+     "reps": "8–12",
+     "rest": 120
+    },
+    {
+     "exerciseID": "b2",
+     "sets": 3,
+     "reps": "8–12",
+     "rest": 120
+    },
+    {
+     "exerciseID": "b3",
+     "sets": 3,
+     "reps": "10–12",
+     "rest": 105
+    },
+    {
+     "exerciseID": "b4",
+     "sets": 3,
+     "reps": "8–10",
+     "rest": 120
+    },
+    {
+     "exerciseID": "b5",
+     "sets": 3,
+     "reps": "10–15",
+     "rest": 75
+    },
+    {
+     "exerciseID": "b6",
+     "sets": 3,
+     "reps": "10–12",
+     "rest": 75
+    },
+    {
+     "exerciseID": "b7",
+     "sets": 3,
+     "reps": "12–20",
+     "rest": 60
+    }
+   ]
+  }
+ ]
+}

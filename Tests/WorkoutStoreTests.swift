@@ -1,6 +1,18 @@
 import XCTest
 @testable import Podkhod
 
+let testLibrary = ExerciseLibrary.bundled
+let testPlan = Plan.bundledDefault
+
+@MainActor
+final class FakeHealth: HealthProvider {
+    var result: HealthStats?
+    var asked: [(Date, Date)] = []
+    var isAvailable: Bool { true }
+    func requestAuthorization() async -> Bool { true }
+    func stats(start: Date, end: Date) async -> HealthStats? { asked.append((start, end)); return result }
+}
+
 final class TestClock {
     var now = Date(timeIntervalSince1970: 1_800_000_000)
     func advance(_ s: TimeInterval) { now = now.addingTimeInterval(s) }
@@ -12,22 +24,120 @@ final class WorkoutStoreTests: XCTestCase {
     private lazy var clock = TestClock()
     private lazy var fx = SilentEffects()
 
-    private func makeStore(file: URL? = nil) -> WorkoutStore {
+    private func makeStore(file: URL? = nil, health: HealthProvider? = nil) -> WorkoutStore {
         UserDefaults.standard.removeObject(forKey: "autoRest")
+        UserDefaults.standard.removeObject(forKey: "healthOn")
         let c = clock
-        return WorkoutStore(program: .bundled, fileURL: file, effects: fx, now: { c.now })
+        return WorkoutStore(library: testLibrary, plan: testPlan, fileURL: file, effects: fx, health: health, now: { c.now })
     }
 
     func testBundledProgramAndArt() {
-        let p = Program.bundled
+        let p = Program.build(testPlan, library: testLibrary)
         XCTAssertEqual(p.days.count, 2)
         XCTAssertEqual(p.days.map { $0.exercises.count }, [7, 7])
         XCTAssertEqual(p.days[0].totalSets, 23)
         XCTAssertEqual(p.days[1].totalSets, 22)
-        for ex in p.days.flatMap(\.exercises) {
+        XCTAssertEqual(p.days[0].exercises.map(\.code), ["А1", "А2", "А3", "А4", "А5", "А6", "А7"])
+        for ex in testLibrary.exercises {
             XCTAssertNotNil(Bundle.main.path(forResource: "\(ex.image)_1", ofType: "jpg"), ex.id)
             XCTAssertNotNil(Bundle.main.path(forResource: "\(ex.image)_2", ofType: "jpg"), ex.id)
         }
+    }
+
+    func testLibraryIntegrity() {
+        let lib = testLibrary
+        XCTAssertGreaterThanOrEqual(lib.exercises.count, 60)
+        XCTAssertEqual(Set(lib.exercises.map(\.id)).count, lib.exercises.count, "id не повторяются")
+        for e in lib.exercises {
+            XCTAssertTrue(lib.groups.contains(e.group), e.id)
+            XCTAssertTrue(lib.equip.contains(e.equip), e.id)
+            XCTAssertGreaterThanOrEqual(e.technique.count, 3, e.id)
+            XCTAssertTrue((1...10).contains(e.sets) && (15...600).contains(e.rest), e.id)
+        }
+        for d in testPlan.days { for i in d.items { XCTAssertNotNil(lib.get(i.exerciseID), i.exerciseID) } }
+        for (old, new) in lib.legacyIDs { XCTAssertNotNil(lib.get(new), old) }
+    }
+
+    func testPlanEditing() {
+        let store = makeStore()
+        let id = store.addDay()
+        XCTAssertEqual(store.program.days.count, 3)
+        XCTAssertEqual(store.day(id).letter, "В")
+        XCTAssertEqual(store.day(id).title, "День В")
+        store.addExercise("k_pullup", to: id)
+        store.addExercise("q1", to: id)
+        store.addExercise("q1", to: id)   // повтор не добавляется
+        XCTAssertEqual(store.day(id).exercises.map(\.id), ["k_pullup", "q1"])
+        XCTAssertEqual(store.day(id).exercises.map(\.code), ["В1", "В2"])
+        XCTAssertEqual(store.day(id).subtitle, "Спина, ноги")
+        store.moveExercises(in: id, from: IndexSet(integer: 1), to: 0)
+        XCTAssertEqual(store.day(id).exercises.first?.id, "q1")
+        store.setOverride("q1", dayID: id, sets: 5, reps: "5", rest: 180)
+        XCTAssertEqual(store.day(id).exercises.first?.sets, 5)
+        XCTAssertEqual(store.day("A").exercises.count, 7, "другие дни не меняются")
+        store.renameDay(id, "Ноги и спина")
+        XCTAssertEqual(store.day(id).title, "Ноги и спина")
+        XCTAssertTrue(store.isCustomPlan)
+        // После дня Б предлагается новый день В.
+        store.begin(dayID: "B"); store.startSet(); clock.advance(30); store.stopSet(); store.finish()
+        XCTAssertEqual(store.suggestedDayID, id)
+        store.removeExercise("k_pullup", from: id)
+        XCTAssertEqual(store.day(id).exercises.count, 1)
+        store.removeDay(id)
+        XCTAssertEqual(store.program.days.count, 2)
+        store.resetProgram()
+        XCTAssertFalse(store.isCustomPlan)
+    }
+
+    func testAddingExerciseToActiveWorkoutCreatesSetRows() {
+        let store = makeStore()
+        store.begin(dayID: "A")
+        store.addExercise("r_bb_curl", to: "A")
+        XCTAssertEqual(store.active?.logs["r_bb_curl"]?.count, 3)
+        XCTAssertEqual(store.day("A").totalSets, 26)
+        store.startSet(SetRef(exerciseID: "r_bb_curl", index: 0)); clock.advance(25); store.stopSet()
+        XCTAssertTrue(store.log("r_bb_curl", 0).done)
+    }
+
+    func testLegacyStateMigrates() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("podkhod-legacy-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var st = PersistedState()
+        st.history = [WorkoutRecord(dayID: "A", date: clock.now, duration: 600, restTotal: 300, plannedSets: 23,
+                                    logs: ["А1": [SetLog(weight: "60", reps: "10", duration: 40, done: true)]],
+                                    prs: [PersonalRecord(exerciseID: "А1", name: "Жим", weight: 60, reps: 10, previous: 55)])]
+        st.overrides = ["А1": ExerciseOverride(sets: 5, reps: nil, rest: 120)]
+        try JSONEncoder().encode(st).write(to: url)
+        let store = makeStore(file: url)
+        XCTAssertEqual(store.history.first?.logs.keys.first, "a1w")
+        XCTAssertEqual(store.history.first?.prs.first?.exerciseID, "a1w")
+        XCTAssertEqual(store.exercise("a1w")?.sets, 5)
+        XCTAssertEqual(store.exercise("a1w")?.rest, 120)
+        XCTAssertTrue(store.state.overrides.isEmpty)
+        XCTAssertEqual(store.lastLog("a1w", 0)?.weight, "60", "прошлый вес виден после миграции")
+    }
+
+    func testHealthStatsAttachToRecord() async {
+        let health = FakeHealth()
+        let store = makeStore(health: health)
+        store.begin(dayID: "A")
+        store.startSet(); clock.advance(40); store.stopSet()
+        clock.advance(600)
+        let rec = store.finish()!
+        XCTAssertNil(store.record(rec.id)?.health, "без разрешения данные не ищутся")
+        health.result = HealthStats(avgHeartRate: 120, maxHeartRate: 160, minHeartRate: 80, activeCalories: 300,
+                                    watchDuration: 700, watchActivity: "Силовая тренировка", fromWatchWorkout: true)
+        let ok = await store.enableHealth()
+        XCTAssertTrue(ok)
+        XCTAssertEqual(store.record(rec.id)?.health?.avgHeartRate, 120)
+        XCTAssertEqual(health.asked.last?.0, rec.date)
+        XCTAssertEqual(health.asked.last?.1, rec.end)
+        // Замеры без тренировки часов не затирают данные тренировки часов.
+        health.result = HealthStats(avgHeartRate: 90, fromWatchWorkout: false)
+        await store.refreshHealth(rec.id)
+        XCTAssertEqual(store.record(rec.id)?.health?.avgHeartRate, 120)
+        XCTAssertNotNil(store.record(rec.id)?.healthCheckedAt)
+        UserDefaults.standard.removeObject(forKey: "healthOn")
     }
 
     func testStartStopRecordsDurationAndMovesToNextSet() {
@@ -38,12 +148,12 @@ final class WorkoutStoreTests: XCTestCase {
         XCTAssertEqual(fx.permissionRequests, 1)
         clock.advance(40)
         store.stopSet()
-        let log = store.log("А1", 0)
+        let log = store.log("a1w", 0)
         XCTAssertTrue(log.done)
         XCTAssertEqual(log.duration ?? 0, 40, accuracy: 0.01)
         XCTAssertEqual(log.reps, "10", "подставляется верхняя граница диапазона 6–10")
         XCTAssertEqual(store.phase, .stopped(restTarget: 150))
-        XCTAssertEqual(store.currentRef, SetRef(exerciseID: "А1", index: 1))
+        XCTAssertEqual(store.currentRef, SetRef(exerciseID: "a1w", index: 1))
     }
 
     func testRestCountdownTicksAndEnds() {
@@ -94,17 +204,17 @@ final class WorkoutStoreTests: XCTestCase {
     func testOutOfOrderExerciseKeepsFocus() {
         let store = makeStore()
         store.begin(dayID: "A")
-        store.startSet(SetRef(exerciseID: "А3", index: 0))
+        store.startSet(SetRef(exerciseID: "a3", index: 0))
         clock.advance(50)
         store.stopSet()
-        XCTAssertEqual(store.currentRef, SetRef(exerciseID: "А3", index: 1))
+        XCTAssertEqual(store.currentRef, SetRef(exerciseID: "a3", index: 1))
     }
 
     func testFinishBuildsRecordWithTonnageAndPR() {
         let store = makeStore()
         // Прошлая тренировка: жим 60 кг.
         store.begin(dayID: "A")
-        store.startSet(); store.updateLog("А1", 0) { $0.weight = "60"; $0.reps = "10" }
+        store.startSet(); store.updateLog("a1w", 0) { $0.weight = "60"; $0.reps = "10" }
         clock.advance(30); store.stopSet()
         let first = store.finish()
         XCTAssertNotNil(first)
@@ -114,14 +224,14 @@ final class WorkoutStoreTests: XCTestCase {
         clock.advance(3 * 86_400)
         store.begin(dayID: "A")
         store.startSet()
-        XCTAssertEqual(store.log("А1", 0).weight, "60", "вес подставляется из прошлой тренировки")
-        store.updateLog("А1", 0) { $0.weight = "65"; $0.reps = "8" }
+        XCTAssertEqual(store.log("a1w", 0).weight, "60", "вес подставляется из прошлой тренировки")
+        store.updateLog("a1w", 0) { $0.weight = "65"; $0.reps = "8" }
         clock.advance(30); store.stopSet()
         let rec = store.finish()
         XCTAssertEqual(rec?.tonnage ?? 0, 520, accuracy: 0.01)
         XCTAssertEqual(rec?.doneSets, 1)
         XCTAssertEqual(rec?.plannedSets, 23)
-        XCTAssertEqual(rec?.prs.first?.exerciseID, "А1")
+        XCTAssertEqual(rec?.prs.first?.exerciseID, "a1w")
         XCTAssertEqual(rec?.prs.first?.previous, 60)
         XCTAssertEqual(store.history.count, 2)
         XCTAssertNil(store.active)
@@ -138,13 +248,14 @@ final class WorkoutStoreTests: XCTestCase {
     func testOverridesChangeProgramAndResizeSession() {
         let store = makeStore()
         store.begin(dayID: "A")
-        store.setOverride("А1", sets: 5)
-        XCTAssertEqual(store.exercise("А1")?.sets, 5)
+        store.setOverride("a1w", sets: 5)
+        XCTAssertEqual(store.active?.logs["a1w"]?.count, 5)
+        XCTAssertEqual(store.exercise("a1w")?.sets, 5)
         XCTAssertEqual(store.day("A").totalSets, 24)
-        store.adjustRestTarget("А1", -30)
-        XCTAssertEqual(store.exercise("А1")?.rest, 120)
+        store.adjustRestTarget("a1w", -30)
+        XCTAssertEqual(store.exercise("a1w")?.rest, 120)
         store.resetProgram()
-        XCTAssertEqual(store.exercise("А1")?.sets, 4)
+        XCTAssertEqual(store.exercise("a1w")?.sets, 4)
     }
 
     func testPersistenceRoundTrip() throws {
@@ -155,7 +266,7 @@ final class WorkoutStoreTests: XCTestCase {
         s1.startSet(); clock.advance(30); s1.stopSet()
         let s2 = makeStore(file: url)
         XCTAssertEqual(s2.active?.dayID, "B")
-        XCTAssertTrue(s2.log("Б1", 0).done)
+        XCTAssertTrue(s2.log("b1", 0).done)
         XCTAssertEqual(s2.phase, .stopped(restTarget: 120))
     }
 }

@@ -45,7 +45,7 @@ struct WorkoutView: View {
         .onAppear {
             store.begin(dayID: dayID)
             UIApplication.shared.isIdleTimerDisabled = keepAwake
-            if DemoSeed.screen == "tech" { techExercise = store.exercise("А1") }
+            if DemoSeed.screen == "tech" { techExercise = store.exercise("a1w") }
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .sheet(item: $techExercise) { ex in
@@ -176,7 +176,7 @@ struct ExerciseCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                NumBadge(text: exercise.id, active: isCurrent)
+                NumBadge(text: exercise.badge, active: isCurrent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(exercise.name)
                         .font(.system(size: 17, weight: .bold))
@@ -329,7 +329,7 @@ struct ExerciseRow: View {
         let done = store.doneCount(exercise.id)
         let complete = done >= exercise.sets
         HStack(spacing: 10) {
-            NumBadge(text: exercise.id, active: false)
+            NumBadge(text: exercise.badge, active: false)
             VStack(alignment: .leading, spacing: 2) {
                 Text(exercise.name)
                     .font(.system(size: 15, weight: .semibold))

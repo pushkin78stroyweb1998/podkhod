@@ -14,14 +14,18 @@ xcrun simctl status_bar "$SIM" override --time "9:41" --batteryState charged --b
 xcrun simctl install "$SIM" "$APP"
 
 # Первый запуск — прогрев (кэш шрифтов/ассетов), без скриншота.
-xcrun simctl launch "$SIM" "$BUNDLE" -demoScreen home -themeID graphite >/dev/null
-sleep 6
+for warm in home work; do
+  xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null || true
+  xcrun simctl launch "$SIM" "$BUNDLE" -demoScreen "$warm" -themeID graphite >/dev/null
+  sleep 6
+done
 
 for theme in graphite light neon sand ocean; do
-  for screen in home work rest tech summary history settings; do
+  for screen in home work rest tech summary history plan library settings; do
     xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null || true
     xcrun simctl launch "$SIM" "$BUNDLE" -demoScreen "$screen" -themeID "$theme" >/dev/null
-    sleep 4
+    # Экраны с переходами (полноэкранная тренировка, шторка, вложенная навигация) — ждём дольше.
+    case "$screen" in work|rest|tech|summary|plan|library) sleep 6 ;; *) sleep 4 ;; esac
     xcrun simctl io "$SIM" screenshot --type=png "$OUT/${theme}_${screen}.png" >/dev/null
     echo "shot ${theme}_${screen}"
   done

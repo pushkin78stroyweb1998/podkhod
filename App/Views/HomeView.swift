@@ -114,10 +114,13 @@ struct HomeView: View {
             Button {
                 open(d.id)
             } label: {
-                Label(isActive ? "Продолжить · \(store.doneSetsCount)/\(d.totalSets)" : "Начать тренировку",
-                      systemImage: "play.fill")
+                Label(d.exercises.isEmpty ? "Добавь упражнения в настройках"
+                      : isActive ? "Продолжить · \(store.doneSetsCount)/\(d.totalSets)" : "Начать тренировку",
+                      systemImage: d.exercises.isEmpty ? "plus" : "play.fill")
             }
             .buttonStyle(BigButtonStyle(bg: theme.acc, fg: theme.onAcc))
+            .disabled(d.exercises.isEmpty)
+            .opacity(d.exercises.isEmpty ? 0.5 : 1)
         }
         .padding(16)
         .card(radius: 24)

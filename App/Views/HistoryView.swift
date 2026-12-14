@@ -60,20 +60,20 @@ struct HistoryRow: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        let day = store.day(record.dayID)
         HStack(spacing: 12) {
-            Text(day.letter)
+            Text(store.letter(of: record))
                 .font(.system(size: 20, weight: .heavy))
                 .frame(width: 44, height: 44)
                 .background(theme.s2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .foregroundStyle(theme.acc)
             VStack(alignment: .leading, spacing: 3) {
-                Text("\(day.title) · \(Fmt.date(record.date, "EE, d MMMM"))")
+                Text("\(store.title(of: record)) · \(Fmt.date(record.date, "EE, d MMMM"))")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(theme.fg)
                 Text("\(Fmt.long(record.duration)) · \(record.doneSets)/\(record.plannedSets) подходов · \(Fmt.tonnageShort(record.tonnage))")
                     .font(.system(size: 13))
                     .foregroundStyle(theme.mut)
+                HealthInline(health: record.health)
             }
             Spacer()
             if !record.prs.isEmpty {
@@ -93,7 +93,6 @@ struct HistoryDetail: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        let day = store.day(record.dayID)
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
@@ -101,12 +100,13 @@ struct HistoryDetail: View {
                     StatTile(value: "\(record.doneSets)/\(record.plannedSets)", label: "подходы")
                     StatTile(value: Fmt.tonnageShort(record.tonnage), label: "тоннаж")
                 }
-                ForEach(day.exercises) { ex in
+                HealthCard(record: store.record(record.id) ?? record)
+                ForEach(store.exercises(of: record)) { ex in
                     let sets = (record.logs[ex.id] ?? []).filter(\.done)
                     if !sets.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 8) {
-                                NumBadge(text: ex.id, active: false)
+                                NumBadge(text: ex.badge, active: false)
                                 Text(ex.name).font(.system(size: 15, weight: .semibold))
                                 if record.prs.contains(where: { $0.exerciseID == ex.id }) {
                                     Pill(text: "рекорд", color: theme.acc)
@@ -132,7 +132,8 @@ struct HistoryDetail: View {
         }
         .foregroundStyle(theme.fg)
         .background(theme.bg.ignoresSafeArea())
-        .navigationTitle("\(day.title) · \(Fmt.date(record.date, "d MMMM"))")
+        .navigationTitle("\(store.title(of: record)) · \(Fmt.date(record.date, "d MMMM"))")
+        .task { if record.health?.fromWatchWorkout != true { await store.refreshHealth(record.id) } }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
     }

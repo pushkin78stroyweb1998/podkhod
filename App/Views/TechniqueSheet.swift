@@ -9,7 +9,7 @@ struct TechniqueSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 10) {
-                    NumBadge(text: exercise.id)
+                    NumBadge(text: exercise.badge)
                     Text(exercise.name)
                         .font(.system(size: 21, weight: .heavy))
                         .tracking(-0.4)
@@ -106,7 +106,7 @@ struct SummaryView: View {
                 }
                 .padding(.top, 36)
                 Text("Готово!").font(.system(size: 34, weight: .heavy)).tracking(-0.8)
-                Text("\(store.day(record.dayID).title) · \(Fmt.date(record.date, "d MMMM"))")
+                Text("\(store.title(of: record)) · \(Fmt.date(record.date, "d MMMM"))")
                     .foregroundStyle(theme.mut)
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
@@ -116,6 +116,8 @@ struct SummaryView: View {
                     StatTile(value: Fmt.long(record.restTotal), label: "отдых")
                 }
                 .padding(.top, 10)
+
+                HealthCard(record: store.record(record.id) ?? record)
 
                 if !record.prs.isEmpty {
                     SectionTitle("Рекорды")

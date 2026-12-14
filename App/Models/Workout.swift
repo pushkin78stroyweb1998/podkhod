@@ -50,6 +50,22 @@ struct PersonalRecord: Codable, Hashable, Identifiable {
     var id: String { exerciseID }
 }
 
+/// Данные Apple Watch / «Здоровья» за время тренировки.
+struct HealthStats: Codable, Hashable {
+    var avgHeartRate: Double?
+    var maxHeartRate: Double?
+    var minHeartRate: Double?
+    var activeCalories: Double?
+    /// Длительность тренировки на часах (если найдена тренировка Apple Watch).
+    var watchDuration: TimeInterval?
+    /// Название активности на часах, например «Силовая тренировка».
+    var watchActivity: String?
+    /// true — данные взяты из тренировки Apple Watch; false — из замеров «Здоровья» за то же время.
+    var fromWatchWorkout: Bool
+
+    var isEmpty: Bool { avgHeartRate == nil && activeCalories == nil && watchDuration == nil }
+}
+
 struct WorkoutRecord: Codable, Identifiable, Hashable {
     var id = UUID()
     var dayID: String
@@ -59,6 +75,30 @@ struct WorkoutRecord: Codable, Identifiable, Hashable {
     var plannedSets: Int
     var logs: [String: [SetLog]]
     var prs: [PersonalRecord]
+    /// Название и буква дня на момент тренировки (день могут переименовать или удалить).
+    var dayTitle: String?
+    var dayLetter: String?
+    /// Пульс и калории с Apple Watch; nil — ещё не получены.
+    var health: HealthStats?
+    /// Когда последний раз искали данные в «Здоровье».
+    var healthCheckedAt: Date?
+
+    init(dayID: String, date: Date, duration: TimeInterval, restTotal: TimeInterval, plannedSets: Int,
+         logs: [String: [SetLog]], prs: [PersonalRecord], dayTitle: String? = nil, dayLetter: String? = nil,
+         health: HealthStats? = nil) {
+        self.dayID = dayID
+        self.date = date
+        self.duration = duration
+        self.restTotal = restTotal
+        self.plannedSets = plannedSets
+        self.logs = logs
+        self.prs = prs
+        self.dayTitle = dayTitle
+        self.dayLetter = dayLetter
+        self.health = health
+    }
+
+    var end: Date { date.addingTimeInterval(duration) }
 
     var doneSets: Int { logs.values.reduce(0) { $0 + $1.filter(\.done).count } }
 
@@ -76,5 +116,18 @@ struct ExerciseOverride: Codable, Hashable {
 struct PersistedState: Codable {
     var active: Session?
     var history: [WorkoutRecord] = []
+    /// Устаревшие правки программы версии 1.0; при загрузке переносятся в `plan`.
     var overrides: [String: ExerciseOverride] = [:]
+    /// Программа пользователя; nil — программа по умолчанию.
+    var plan: Plan?
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        active = try c.decodeIfPresent(Session.self, forKey: .active)
+        history = try c.decodeIfPresent([WorkoutRecord].self, forKey: .history) ?? []
+        overrides = try c.decodeIfPresent([String: ExerciseOverride].self, forKey: .overrides) ?? [:]
+        plan = try c.decodeIfPresent(Plan.self, forKey: .plan)
+    }
 }
