@@ -10,8 +10,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  sanity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate program.json
+        run: python3 -c "import json;d=json.load(open('App/Resources/program.json'));print([len(x['exercises']) for x in d['days']])"
+
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
