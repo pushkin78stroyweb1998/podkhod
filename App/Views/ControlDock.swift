@@ -1,0 +1,244 @@
+import SwiftUI
+
+struct ControlDock: View {
+    var onFinish: () -> Void
+    @Environment(WorkoutStore.self) private var store
+    @Environment(\.theme) private var theme
+
+    private var big: Font { .system(size: 19, weight: .bold) }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            switch store.phase {
+            case .working(let since):
+                HStack(alignment: .center) {
+                    status(top: "Подход \(setNumber) из \(setCount) · работа", title: exerciseName)
+                    Spacer(minLength: 8)
+                    TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
+                        Text(Fmt.clock(ctx.date.timeIntervalSince(since)))
+                            .font(.system(size: 46, weight: .heavy))
+                            .tracking(-1.2)
+                            .monospacedDigit()
+                            .foregroundStyle(theme.acc)
+                    }
+                }
+                Button {
+                    store.stopSet()
+                } label: {
+                    Label("Стоп", systemImage: "stop.fill")
+                }
+                .buttonStyle(BigButtonStyle(bg: theme.stop, fg: .white, height: 62, font: big))
+
+            case .stopped(let target):
+                if store.currentRef == nil {
+                    HStack {
+                        status(top: "Все подходы выполнены", title: "Проверь повторы и заверши")
+                        Spacer()
+                    }
+                    Button(action: onFinish) {
+                        Label("Завершить тренировку", systemImage: "checkmark")
+                    }
+                    .buttonStyle(BigButtonStyle(bg: theme.acc, fg: theme.onAcc, height: 62, font: big))
+                } else {
+                    HStack {
+                        status(top: "Подход записан · далее", title: "\(exerciseName) · подход \(setNumber)")
+                        Spacer()
+                    }
+                    Button {
+                        store.startRest()
+                    } label: {
+                        Label("Старт отдыха \(Fmt.clock(Double(target)))", systemImage: "timer")
+                    }
+                    .buttonStyle(BigButtonStyle(bg: theme.rest, fg: theme.onRest, height: 62, font: big))
+                    Button {
+                        store.startSet()
+                    } label: {
+                        Text("Без отдыха — сразу следующий подход")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(theme.mut)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+            case .resting:
+                HStack(spacing: 10) {
+                    Button {
+                        store.skipRest()
+                    } label: {
+                        Text("Пропустить")
+                    }
+                    .buttonStyle(BigButtonStyle(bg: theme.s2, fg: theme.fg, height: 62))
+                    .frame(maxWidth: 140)
+                    Button {
+                        store.startSet()
+                    } label: {
+                        Label("Старт подхода", systemImage: "play.fill")
+                    }
+                    .buttonStyle(BigButtonStyle(bg: theme.acc, fg: theme.onAcc, height: 62, font: big))
+                }
+
+            case .ready:
+                HStack(alignment: .center) {
+                    status(top: store.restJustEnded ? "Отдых окончен!" : "Далее · подход \(setNumber) из \(setCount)",
+                           title: exerciseName,
+                           highlight: store.restJustEnded)
+                    Spacer(minLength: 8)
+                    Text("0:00")
+                        .font(.system(size: 46, weight: .heavy))
+                        .tracking(-1.2)
+                        .monospacedDigit()
+                        .foregroundStyle(theme.mut.opacity(0.45))
+                }
+                Button {
+                    store.startSet()
+                } label: {
+                    Label("Старт подхода", systemImage: "play.fill")
+                }
+                .buttonStyle(BigButtonStyle(bg: theme.acc, fg: theme.onAcc, height: 62, font: big))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: 26, bottomLeadingRadius: 0, bottomTrailingRadius: 0,
+                                   topTrailingRadius: 26, style: .continuous)
+                .fill(store.restJustEnded ? theme.rest.opacity(0.22) : theme.s1)
+                .shadow(color: .black.opacity(theme.isDark ? 0.4 : 0.08), radius: 16, y: -4)
+                .ignoresSafeArea(edges: .bottom)
+                .animation(.easeInOut(duration: 0.3), value: store.restJustEnded)
+        }
+    }
+
+    private var setNumber: Int { (store.currentRef?.index ?? 0) + 1 }
+    private var setCount: Int { store.currentExercise?.sets ?? 0 }
+    private var exerciseName: String { store.currentExercise?.name ?? "Тренировка" }
+
+    private func status(top: String, title: String, highlight: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(top)
+                .font(.system(size: 13, weight: highlight ? .bold : .regular))
+                .foregroundStyle(highlight ? theme.rest : theme.mut)
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(theme.fg)
+                .lineLimit(1)
+        }
+    }
+}
+
+struct RestPanel: View {
+    var onTech: (Exercise) -> Void
+    @Environment(WorkoutStore.self) private var store
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                if case .resting(let since, let until) = store.phase {
+                    TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
+                        let total = max(1, until.timeIntervalSince(since))
+                        let left = max(0, until.timeIntervalSince(ctx.date))
+                        ZStack {
+                            RestRing(remaining: left / total, color: theme.rest, track: theme.s2)
+                            VStack(spacing: 2) {
+                                Text("ОТДЫХ")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .tracking(1)
+                                    .foregroundStyle(theme.mut)
+                                Text(Fmt.countdown(left))
+                                    .font(.system(size: 66, weight: .heavy))
+                                    .tracking(-2)
+                                    .monospacedDigit()
+                                    .foregroundStyle(theme.rest)
+                                Text("из \(Fmt.clock(total))")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(theme.mut)
+                            }
+                        }
+                        .frame(width: 240, height: 240)
+                    }
+                    .padding(.top, 8)
+
+                    HStack(spacing: 10) {
+                        Button("−15 с") { store.adjustRest(-15) }
+                            .buttonStyle(BigButtonStyle(bg: theme.s2, fg: theme.fg, height: 44, font: .system(size: 15, weight: .semibold)))
+                            .frame(width: 110)
+                        Button("+15 с") { store.adjustRest(15) }
+                            .buttonStyle(BigButtonStyle(bg: theme.s2, fg: theme.fg, height: 44, font: .system(size: 15, weight: .semibold)))
+                            .frame(width: 110)
+                    }
+                }
+
+                if let ex = store.currentExercise, let ref = store.currentRef {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("ДАЛЕЕ").font(.system(size: 11, weight: .bold)).tracking(1).foregroundStyle(theme.mut)
+                        HStack(spacing: 12) {
+                            ArtThumb(image: ex.image)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(ex.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.fg)
+                                Text(targetText(ex, ref)).font(.system(size: 13)).foregroundStyle(theme.mut)
+                            }
+                            Spacer(minLength: 4)
+                            Button { onTech(ex) } label: {
+                                Image(systemName: "info.circle").font(.system(size: 20))
+                            }
+                            .foregroundStyle(theme.mut)
+                        }
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .card()
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("ПОДХОДЫ УПРАЖНЕНИЯ").font(.system(size: 11, weight: .bold)).tracking(1).foregroundStyle(theme.mut)
+                        HStack(spacing: 6) {
+                            ForEach(0..<ex.sets, id: \.self) { i in
+                                setPill(ex, i, isNext: i == ref.index)
+                            }
+                        }
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .card()
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 12)
+            .padding(.bottom, 16)
+        }
+    }
+
+    private func targetText(_ ex: Exercise, _ ref: SetRef) -> String {
+        var t = "Подход \(ref.index + 1) из \(ex.sets)"
+        let current = store.log(ex.id, ref.index)
+        let previous = store.lastLog(ex.id, ref.index)
+        let w = current.weight.nonEmpty ?? previous?.weight.nonEmpty
+        let r = previous?.reps.nonEmpty ?? ex.repsUpper
+        if let w { t += " · цель \(w) кг × \(r)" }
+        return t
+    }
+
+    @ViewBuilder
+    private func setPill(_ ex: Exercise, _ i: Int, isNext: Bool) -> some View {
+        let l = store.log(ex.id, i)
+        if l.done {
+            Text("\(l.weight.isEmpty ? "—" : l.weight)×\(l.reps.isEmpty ? "—" : l.reps)")
+                .font(.system(size: 12, weight: .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, minHeight: 34)
+                .background(theme.acc.opacity(0.16), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .foregroundStyle(theme.acc)
+        } else {
+            Text("\(i + 1)")
+                .font(.system(size: 12, weight: .bold))
+                .frame(maxWidth: .infinity, minHeight: 34)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(isNext ? theme.rest : theme.line, style: StrokeStyle(lineWidth: 2, dash: isNext ? [5, 3] : []))
+                )
+                .foregroundStyle(isNext ? theme.rest : theme.mut)
+        }
+    }
+}

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Логические тесты стора на Linux (Docker swift), без Xcode: проверка до облачной сборки.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+H="${TMPDIR:-/tmp}/podkhod-linux-tests"
+rm -rf "$H"; mkdir -p "$H/Sources/Podkhod" "$H/Tests/PodkhodTests"
+cp "$ROOT"/App/Models/*.swift "$ROOT"/App/Store/WorkoutStore.swift "$ROOT"/App/Store/DemoSeed.swift "$H/Sources/Podkhod/"
+cat > "$H/Sources/Podkhod/Stub.swift" <<'EOF'
+import Foundation
+@MainActor final class LiveEffects: WorkoutEffects {
+  func requestPermissions() {}
+  func scheduleRestEnd(at date: Date, title: String, body: String) {}
+  func cancelRestEnd() {}
+  func feedback(_ kind: FeedbackKind) {}
+  func activity(_ snapshot: ActivitySnapshot?) {}
+}
+func loadTestProgram() -> Program {
+  let data = try! Data(contentsOf: URL(fileURLWithPath: "/app/App/Resources/program.json"))
+  return try! JSONDecoder().decode(Program.self, from: data)
+}
+EOF
+python3 - "$ROOT/Tests/WorkoutStoreTests.swift" "$H/Tests/PodkhodTests/WorkoutStoreTests.swift" <<'EOF'
+import re, sys
+s = open(sys.argv[1]).read()
+s = s.replace("program: .bundled", "program: loadTestProgram()").replace("let p = Program.bundled", "let p = loadTestProgram()")
+s = re.sub(r"        for ex in p.days.flatMap\(\\.exercises\) \{.*?\n        \}\n", "", s, flags=re.S)
+# Linux XCTest не поддерживает @MainActor-класс тестов: переносим изоляцию на методы.
+s = s.replace("@MainActor\nfinal class WorkoutStoreTests", "final class WorkoutStoreTests")
+s = re.sub(r"    func (test\w+)\(\)( throws)? \{", lambda m: f"    @MainActor func {m.group(1)}() async{m.group(2) or ''} {{", s)
+s = s.replace("    private func makeStore", "    @MainActor private func makeStore")
+s = s.replace("private lazy var fx = SilentEffects()",
+              "private var fxBox: SilentEffects?\n    @MainActor private var fx: SilentEffects { if let f = fxBox { return f }; let f = SilentEffects(); fxBox = f; return f }")
+open(sys.argv[2], "w").write(s)
+EOF
+cat > "$H/Package.swift" <<'EOF'
+// swift-tools-version:5.9
+import PackageDescription
+let package = Package(name: "Podkhod", targets: [
+  .target(name: "Podkhod", swiftSettings: [.unsafeFlags(["-swift-version", "5"])]),
+  .testTarget(name: "PodkhodTests", dependencies: ["Podkhod"], swiftSettings: [.unsafeFlags(["-swift-version", "5"])]),
+])
+EOF
+docker run --rm -v "$H":/pkg -v "$ROOT":/app -w /pkg swift:6.1-noble bash -c '
+  for f in $(find /app/App /app/Shared /app/Widgets /app/Tests -name "*.swift"); do swiftc -parse "$f"; done && swift test' 2>&1 \
+  | grep -vE "^\[[0-9]+/" | grep -E "error:|failed|Executed|passed \(" 

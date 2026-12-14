@@ -1,0 +1,85 @@
+name: iOS build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          XC=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Pick simulator
+        run: |
+          SIM=$(xcrun simctl list devices available -j | python3 tools/pick_sim.py)
+          echo "SIM=$SIM" >> "$GITHUB_ENV"
+
+      - name: Unit tests (simulator)
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild test -project Podkhod.xcodeproj -scheme Podkhod \
+            -destination "id=$SIM" -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/test.log | grep -E "error:|warning: .*Podkhod|Test Case|Executed|\*\* (TEST|BUILD)" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" build/test.log
+
+      - name: Screenshots (5 themes × 7 screens)
+        run: bash tools/screenshots.sh
+
+      - name: Build unsigned IPA (device)
+        run: |
+          set -o pipefail
+          xcodebuild build -project Podkhod.xcodeproj -scheme Podkhod -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tee build/device.log | grep -E "error:|\*\* BUILD" || true
+          grep -q "\*\* BUILD SUCCEEDED \*\*" build/device.log
+          mkdir -p build/ipa/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/Podkhod.app build/ipa/Payload/
+          ls build/ipa/Payload/Podkhod.app/PlugIns || true
+          (cd build/ipa && zip -qry ../Podkhod-unsigned.ipa Payload)
+          ls -la build/Podkhod-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Podkhod-unsigned-ipa
+          path: build/Podkhod-unsigned.ipa
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: build/shots
+          if-no-files-found: ignore
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: |
+            build/test.log
+            build/device.log
+          if-no-files-found: ignore

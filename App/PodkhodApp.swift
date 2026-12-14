@@ -1,0 +1,68 @@
+import SwiftUI
+import UserNotifications
+
+@main
+struct PodkhodApp: App {
+    @State private var store: WorkoutStore
+
+    init() {
+        UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
+        _store = State(initialValue: DemoSeed.storeIfRequested() ?? WorkoutStore.live())
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(store)
+        }
+    }
+}
+
+struct RootView: View {
+    @Environment(WorkoutStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("themeID") private var themeID = "graphite"
+    @State private var tab = DemoSeed.initialTab
+    private let ticker = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        let theme = AppTheme.byID(themeID)
+        TabView(selection: $tab) {
+            HomeView()
+                .tabItem { Label("Тренировки", systemImage: "dumbbell.fill") }
+                .tag(0)
+            HistoryView()
+                .tabItem { Label("История", systemImage: "list.bullet.rectangle.portrait") }
+                .tag(1)
+            SettingsView()
+                .tabItem { Label("Настройки", systemImage: "gearshape.fill") }
+                .tag(2)
+        }
+        .tint(theme.acc)
+        .environment(\.theme, theme)
+        .preferredColorScheme(theme.isDark ? .dark : .light)
+        .onReceive(ticker) { _ in store.tick() }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                store.tick()
+                store.resyncActivity()
+            }
+        }
+    }
+}
+
+/// Общий фон вкладки и непрозрачная панель вкладок в цветах темы.
+struct ThemedTab: ViewModifier {
+    @Environment(\.theme) private var theme
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(theme.fg)
+            .background(theme.bg.ignoresSafeArea())
+            .toolbarBackground(theme.s1, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
+    }
+}
+
+extension View {
+    func themedTab() -> some View { modifier(ThemedTab()) }
+}
