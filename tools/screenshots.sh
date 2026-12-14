@@ -21,11 +21,11 @@ for warm in home work; do
 done
 
 for theme in graphite light neon sand ocean; do
-  for screen in home work rest tech summary history plan library settings; do
+  for screen in home work rest tech summary atlas muscle exercise history plan library settings; do
     xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null || true
     xcrun simctl launch "$SIM" "$BUNDLE" -demoScreen "$screen" -themeID "$theme" >/dev/null
     # Экраны с переходами (полноэкранная тренировка, шторка, вложенная навигация) — ждём дольше.
-    case "$screen" in work|rest|tech|summary|plan|library) sleep 6 ;; *) sleep 4 ;; esac
+    case "$screen" in work|rest|tech|summary|plan|library|muscle|exercise) sleep 6 ;; *) sleep 4 ;; esac
     xcrun simctl io "$SIM" screenshot --type=png "$OUT/${theme}_${screen}.png" >/dev/null
     echo "shot ${theme}_${screen}"
   done

@@ -6,3 +6,8 @@ enum SettingsRoute: Hashable {
     case day(String)
     case library(pickFor: String?)
 }
+
+enum ExercisesRoute: Hashable {
+    case exercise(String)
+    case muscle(String)
+}

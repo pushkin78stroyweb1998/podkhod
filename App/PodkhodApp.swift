@@ -31,12 +31,15 @@ struct RootView: View {
             HomeView()
                 .tabItem { Label("Тренировки", systemImage: "dumbbell.fill") }
                 .tag(0)
+            ExercisesTab()
+                .tabItem { Label("Упражнения", systemImage: "figure.strengthtraining.traditional") }
+                .tag(1)
             HistoryView()
                 .tabItem { Label("История", systemImage: "list.bullet.rectangle.portrait") }
-                .tag(1)
+                .tag(2)
             SettingsView()
                 .tabItem { Label("Настройки", systemImage: "gearshape.fill") }
-                .tag(2)
+                .tag(3)
         }
         .tint(theme.acc)
         .environment(\.theme, theme)

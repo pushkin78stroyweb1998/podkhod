@@ -3,6 +3,7 @@ import XCTest
 
 let testLibrary = ExerciseLibrary.bundled
 let testPlan = Plan.bundledDefault
+let testAtlas = MuscleAtlas.bundled
 
 @MainActor
 final class FakeHealth: HealthProvider {
@@ -56,6 +57,36 @@ final class WorkoutStoreTests: XCTestCase {
         }
         for d in testPlan.days { for i in d.items { XCTAssertNotNil(lib.get(i.exerciseID), i.exerciseID) } }
         for (old, new) in lib.legacyIDs { XCTAssertNotNil(lib.get(new), old) }
+    }
+
+    func testAtlasIntegrity() {
+        let atlas = testAtlas
+        XCTAssertEqual(atlas.muscles.count, 17)
+        let keys = Set(atlas.muscles.map(\.key))
+        let shapeKeys = Set((atlas.front + atlas.back).compactMap(\.key))
+        XCTAssertEqual(shapeKeys, keys, "каждая мышца есть на схеме и наоборот")
+        for e in testLibrary.exercises {
+            XCTAssertFalse(e.primary.isEmpty, e.id)
+            XCTAssertTrue(Set(e.primary + e.secondary).isSubset(of: keys), e.id)
+        }
+        for m in atlas.muscles {
+            XCTAssertEqual(m.exerciseCount, testLibrary.exercises.filter { $0.works(m.key) }.count, m.key)
+        }
+    }
+
+    func testExerciseStats() {
+        let store = makeStore()
+        XCTAssertEqual(store.stats(for: "a1w").sessions, 0)
+        store.begin(dayID: "A")
+        store.startSet(); store.updateLog("a1w", 0) { $0.weight = "60"; $0.reps = "10" }; clock.advance(30); store.stopSet()
+        store.startSet(); store.updateLog("a1w", 1) { $0.weight = "70"; $0.reps = "6" }; clock.advance(30); store.stopSet()
+        store.finish()
+        let st = store.stats(for: "a1w")
+        XCTAssertEqual(st.sessions, 1)
+        XCTAssertEqual(st.bestWeight, 70)
+        XCTAssertEqual(st.bestReps, 6)
+        XCTAssertEqual(st.tonnage, 1020, accuracy: 0.01)
+        XCTAssertEqual(store.days(containing: "a1w").map(\.id), ["A"])
     }
 
     func testPlanEditing() {

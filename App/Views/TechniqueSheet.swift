@@ -27,6 +27,7 @@ struct TechniqueSheet: View {
                 }
 
                 ExerciseArt(image: exercise.image, height: 170)
+                BodyPair(primary: exercise.primary, secondary: exercise.secondary, height: 130)
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {

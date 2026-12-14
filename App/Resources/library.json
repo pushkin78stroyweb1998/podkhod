@@ -52,7 +52,14 @@
     "Частые ошибки: таз отрывается от скамьи, локти разведены в стороны, штанга отбивается от груди, запястья заваливаются назад."
    ],
    "note": "На рисунке ноги стоят на скамье — в зале стопы должны стоять на полу.",
-   "image": "a1w"
+   "image": "a1w",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts",
+    "triceps"
+   ]
   },
   {
    "id": "a2",
@@ -72,7 +79,14 @@
     "Если работаешь с гантелями, опускай их до уровня груди, локти — чуть ниже плеч."
    ],
    "note": "",
-   "image": "a2"
+   "image": "a2",
+   "primary": [
+    "chest",
+    "front_delts"
+   ],
+   "secondary": [
+    "triceps"
+   ]
   },
   {
    "id": "a3",
@@ -92,7 +106,15 @@
     "В верхней точке не выпрямляй ноги до конца: колени остаются чуть согнутыми."
    ],
    "note": "",
-   "image": "a3"
+   "image": "a3",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "adductors"
+   ]
   },
   {
    "id": "a4d",
@@ -111,7 +133,15 @@
     "Не прогибай сильно поясницу, держи пресс напряжённым."
    ],
    "note": "",
-   "image": "a4d"
+   "image": "a4d",
+   "primary": [
+    "front_delts",
+    "side_delts"
+   ],
+   "secondary": [
+    "triceps",
+    "trapezius"
+   ]
   },
   {
    "id": "a5",
@@ -131,7 +161,13 @@
     "Бери лёгкий вес: это изолирующее упражнение."
    ],
    "note": "",
-   "image": "a5"
+   "image": "a5",
+   "primary": [
+    "side_delts"
+   ],
+   "secondary": [
+    "trapezius"
+   ]
   },
   {
    "id": "a6",
@@ -151,7 +187,11 @@
     "Медленно возвращай рукоять до угла в локтях около 90°."
    ],
    "note": "",
-   "image": "a6"
+   "image": "a6",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": []
   },
   {
    "id": "a7",
@@ -170,7 +210,13 @@
     "Задержись на 1 секунду вверху и медленно опустись."
    ],
    "note": "",
-   "image": "a7"
+   "image": "a7",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "obliques"
+   ]
   },
   {
    "id": "b1",
@@ -191,7 +237,15 @@
     "Вверху полностью растяни спину: руки почти прямые, движение подконтрольное."
    ],
    "note": "",
-   "image": "b1"
+   "image": "b1",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "side_delts",
+    "forearm"
+   ]
   },
   {
    "id": "b2",
@@ -211,7 +265,15 @@
     "Возвращай рычаги медленно, позволяя лопаткам разойтись и спине растянуться."
    ],
    "note": "На рисунке показана тяга горизонтального блока: траектория и работа спины такие же, как в рычажном тренажёре.",
-   "image": "b2"
+   "image": "b2",
+   "primary": [
+    "lats",
+    "trapezius"
+   ],
+   "secondary": [
+    "biceps",
+    "side_delts"
+   ]
   },
   {
    "id": "b3",
@@ -230,7 +292,14 @@
     "Возвращай медленно, до лёгкого растяжения груди. Не роняй груз на стопку."
    ],
    "note": "Это не повтор дня А: здесь другой снаряд, траектория и вес. Грудь просто получает второй стимул за неделю.",
-   "image": "b3"
+   "image": "b3",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts",
+    "triceps"
+   ]
   },
   {
    "id": "b4",
@@ -251,7 +320,15 @@
     "Начни с лёгкого веса: в этой программе это упражнение требует самой аккуратной техники. Если болит поясница, замени его гиперэкстензией."
    ],
    "note": "",
-   "image": "b4"
+   "image": "b4",
+   "primary": [
+    "hamstrings",
+    "glutes"
+   ],
+   "secondary": [
+    "lower_back",
+    "forearm"
+   ]
   },
   {
    "id": "b5",
@@ -270,7 +347,13 @@
     "Медленно опускай ноги (2–3 секунды), не давай грузу удариться о стопку."
    ],
    "note": "",
-   "image": "b5"
+   "image": "b5",
+   "primary": [
+    "hamstrings"
+   ],
+   "secondary": [
+    "calves"
+   ]
   },
   {
    "id": "b6",
@@ -289,7 +372,13 @@
     "Опускай гантели медленно, пока руки почти не выпрямятся."
    ],
    "note": "",
-   "image": "b6"
+   "image": "b6",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearm"
+   ]
   },
   {
    "id": "b7",
@@ -308,7 +397,11 @@
     "Не пружинь и не делай рывков."
    ],
    "note": "",
-   "image": "b7"
+   "image": "b7",
+   "primary": [
+    "calves"
+   ],
+   "secondary": []
   },
   {
    "id": "c_db_press",
@@ -328,7 +421,14 @@
     "Частые ошибки: Локти разведены под 90° к корпусу, гантели опускаются к шее, слишком глубокое опускание с болью в плече."
    ],
    "note": "",
-   "image": "c_db_press"
+   "image": "c_db_press",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts",
+    "triceps"
+   ]
   },
   {
    "id": "c_db_incline",
@@ -348,7 +448,14 @@
     "Частые ошибки: Слишком крутой угол скамьи (работают плечи, а не грудь), отрыв таза, разведённые в стороны локти."
    ],
    "note": "",
-   "image": "c_db_incline"
+   "image": "c_db_incline",
+   "primary": [
+    "chest",
+    "front_delts"
+   ],
+   "secondary": [
+    "triceps"
+   ]
   },
   {
    "id": "c_db_fly",
@@ -368,7 +475,13 @@
     "Частые ошибки: Сгибание рук в локтях (превращается в жим), слишком тяжёлый вес, опускание гантелей ниже плеч."
    ],
    "note": "",
-   "image": "c_db_fly"
+   "image": "c_db_fly",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts"
+   ]
   },
   {
    "id": "c_butterfly",
@@ -388,7 +501,13 @@
     "Частые ошибки: Сиденье слишком низко или высоко, отрыв спины от спинки, рывки и бросание веса."
    ],
    "note": "",
-   "image": "c_butterfly"
+   "image": "c_butterfly",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts"
+   ]
   },
   {
    "id": "c_crossover",
@@ -408,7 +527,13 @@
     "Частые ошибки: Сгибание локтей и «дожим» трицепсом, раскачивание корпусом, слишком большой вес."
    ],
    "note": "",
-   "image": "c_crossover"
+   "image": "c_crossover",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts"
+   ]
   },
   {
    "id": "c_dips",
@@ -428,7 +553,14 @@
     "Частые ошибки: Слишком глубокое опускание с болью в плечах, корпус вертикально (работает в основном трицепс), рывки."
    ],
    "note": "Если тяжело — используй гравитрон (тренажёр с противовесом).",
-   "image": "c_dips"
+   "image": "c_dips",
+   "primary": [
+    "chest",
+    "triceps"
+   ],
+   "secondary": [
+    "front_delts"
+   ]
   },
   {
    "id": "c_pushup",
@@ -448,7 +580,15 @@
     "Частые ошибки: Провисание поясницы, задранный таз, локти в стороны под 90°, неполная амплитуда."
    ],
    "note": "",
-   "image": "c_pushup"
+   "image": "c_pushup",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "triceps",
+    "front_delts",
+    "abs"
+   ]
   },
   {
    "id": "c_smith_incline",
@@ -468,7 +608,14 @@
     "Частые ошибки: Скамья стоит неправильно и гриф идёт к шее или животу, отрыв таза, отбив от груди."
    ],
    "note": "",
-   "image": "c_smith_incline"
+   "image": "c_smith_incline",
+   "primary": [
+    "chest",
+    "front_delts"
+   ],
+   "secondary": [
+    "triceps"
+   ]
   },
   {
    "id": "c_decline",
@@ -488,7 +635,13 @@
     "Частые ошибки: Работа без страхующего с большим весом, опускание к шее, отбив от груди."
    ],
    "note": "",
-   "image": "c_decline"
+   "image": "c_decline",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "triceps"
+   ]
   },
   {
    "id": "c_machine_bench",
@@ -508,7 +661,14 @@
     "Частые ошибки: Плечи поднимаются к ушам, отрыв спины, бросание веса в нижней точке."
    ],
    "note": "",
-   "image": "c_machine_bench"
+   "image": "c_machine_bench",
+   "primary": [
+    "chest"
+   ],
+   "secondary": [
+    "front_delts",
+    "triceps"
+   ]
   },
   {
    "id": "k_pullup",
@@ -528,7 +688,15 @@
     "Частые ошибки: Раскачивание и рывки ногами, неполная амплитуда, плечи у ушей."
    ],
    "note": "Если пока не подтягиваешься — используй гравитрон или тягу верхнего блока.",
-   "image": "k_pullup"
+   "image": "k_pullup",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "side_delts",
+    "forearm"
+   ]
   },
   {
    "id": "k_cable_row",
@@ -548,7 +716,15 @@
     "Частые ошибки: Раскачивание корпусом вперёд-назад, круглая спина, тяга одними руками без сведения лопаток."
    ],
    "note": "",
-   "image": "k_cable_row"
+   "image": "k_cable_row",
+   "primary": [
+    "lats",
+    "trapezius"
+   ],
+   "secondary": [
+    "biceps",
+    "side_delts"
+   ]
   },
   {
    "id": "k_bb_row",
@@ -568,7 +744,16 @@
     "Частые ошибки: Круглая спина, распрямление корпуса в каждом повторе, рывки весом."
    ],
    "note": "",
-   "image": "k_bb_row"
+   "image": "k_bb_row",
+   "primary": [
+    "lats",
+    "trapezius"
+   ],
+   "secondary": [
+    "biceps",
+    "lower_back",
+    "side_delts"
+   ]
   },
   {
    "id": "k_tbar",
@@ -588,7 +773,15 @@
     "Частые ошибки: Скругление поясницы, вставание корпусом, неполная амплитуда."
    ],
    "note": "",
-   "image": "k_tbar"
+   "image": "k_tbar",
+   "primary": [
+    "lats",
+    "trapezius"
+   ],
+   "secondary": [
+    "biceps",
+    "lower_back"
+   ]
   },
   {
    "id": "k_underhand_pd",
@@ -608,7 +801,13 @@
     "Частые ошибки: Раскачивание корпусом, тяга за голову, неполное выпрямление рук."
    ],
    "note": "",
-   "image": "k_underhand_pd"
+   "image": "k_underhand_pd",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "biceps"
+   ]
   },
   {
    "id": "k_vbar_pd",
@@ -628,7 +827,14 @@
     "Частые ошибки: Сильный отклон корпусом и раскачка, тяга бицепсом без участия лопаток."
    ],
    "note": "",
-   "image": "k_vbar_pd"
+   "image": "k_vbar_pd",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "trapezius"
+   ]
   },
   {
    "id": "k_straight_pd",
@@ -648,7 +854,13 @@
     "Частые ошибки: Сгибание локтей (превращается в разгибание на трицепс), раскачивание корпусом."
    ],
    "note": "",
-   "image": "k_straight_pd"
+   "image": "k_straight_pd",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "triceps"
+   ]
   },
   {
    "id": "k_db_pullover",
@@ -668,7 +880,14 @@
     "Частые ошибки: Слишком глубокое опускание с болью в плечах, сгибание и разгибание локтей."
    ],
    "note": "",
-   "image": "k_db_pullover"
+   "image": "k_db_pullover",
+   "primary": [
+    "lats",
+    "chest"
+   ],
+   "secondary": [
+    "triceps"
+   ]
   },
   {
    "id": "k_deadlift",
@@ -688,7 +907,17 @@
     "Частые ошибки: Круглая спина, гриф уходит от ног, рывок спиной, переразгибание в верхней точке."
    ],
    "note": "Сложное упражнение — начинай с лёгкого веса, лучше под присмотром тренера.",
-   "image": "k_deadlift"
+   "image": "k_deadlift",
+   "primary": [
+    "lower_back",
+    "glutes",
+    "hamstrings"
+   ],
+   "secondary": [
+    "trapezius",
+    "quads",
+    "forearm"
+   ]
   },
   {
    "id": "k_hyper",
@@ -708,7 +937,14 @@
     "Частые ошибки: Переразгибание поясницы вверху, рывки, скругление спины."
    ],
    "note": "",
-   "image": "k_hyper"
+   "image": "k_hyper",
+   "primary": [
+    "lower_back"
+   ],
+   "secondary": [
+    "glutes",
+    "hamstrings"
+   ]
   },
   {
    "id": "k_bb_shrug",
@@ -728,7 +964,14 @@
     "Частые ошибки: Вращение плечами, сгибание рук, кивание головой."
    ],
    "note": "",
-   "image": "k_bb_shrug"
+   "image": "k_bb_shrug",
+   "primary": [
+    "trapezius"
+   ],
+   "secondary": [
+    "forearm",
+    "neck"
+   ]
   },
   {
    "id": "k_db_shrug",
@@ -748,7 +991,14 @@
     "Частые ошибки: Круговые движения плечами, сгибание локтей, слишком большой вес с маленькой амплитудой."
    ],
    "note": "",
-   "image": "k_db_shrug"
+   "image": "k_db_shrug",
+   "primary": [
+    "trapezius"
+   ],
+   "secondary": [
+    "forearm",
+    "neck"
+   ]
   },
   {
    "id": "s_military",
@@ -768,7 +1018,15 @@
     "Частые ошибки: Сильный прогиб в пояснице, жим из-за головы, отбив и рывки."
    ],
    "note": "",
-   "image": "s_military"
+   "image": "s_military",
+   "primary": [
+    "front_delts",
+    "side_delts"
+   ],
+   "secondary": [
+    "triceps",
+    "trapezius"
+   ]
   },
   {
    "id": "s_machine",
@@ -788,7 +1046,14 @@
     "Частые ошибки: Сиденье слишком низко, отрыв спины, бросание веса."
    ],
    "note": "",
-   "image": "s_machine"
+   "image": "s_machine",
+   "primary": [
+    "front_delts",
+    "side_delts"
+   ],
+   "secondary": [
+    "triceps"
+   ]
   },
   {
    "id": "s_arnold",
@@ -808,7 +1073,14 @@
     "Частые ошибки: Рывки, прогиб поясницы, слишком тяжёлые гантели и укороченная амплитуда."
    ],
    "note": "",
-   "image": "s_arnold"
+   "image": "s_arnold",
+   "primary": [
+    "front_delts",
+    "side_delts"
+   ],
+   "secondary": [
+    "triceps"
+   ]
   },
   {
    "id": "s_front",
@@ -828,7 +1100,13 @@
     "Частые ошибки: Раскачивание корпусом, подъём выше головы, слишком большой вес."
    ],
    "note": "",
-   "image": "s_front"
+   "image": "s_front",
+   "primary": [
+    "front_delts"
+   ],
+   "secondary": [
+    "chest"
+   ]
   },
   {
    "id": "s_upright",
@@ -848,7 +1126,14 @@
     "Частые ошибки: Узкий хват и подъём до подбородка (нагрузка на плечевой сустав), рывки корпусом."
    ],
    "note": "При дискомфорте в плечах замени на махи в стороны.",
-   "image": "s_upright"
+   "image": "s_upright",
+   "primary": [
+    "side_delts",
+    "trapezius"
+   ],
+   "secondary": [
+    "biceps"
+   ]
   },
   {
    "id": "s_rear_db",
@@ -868,7 +1153,14 @@
     "Частые ошибки: Сведение лопаток вместо работы задней дельты, рывки, тяжёлый вес."
    ],
    "note": "",
-   "image": "s_rear_db"
+   "image": "s_rear_db",
+   "primary": [
+    "side_delts"
+   ],
+   "secondary": [
+    "trapezius",
+    "lats"
+   ]
   },
   {
    "id": "s_rear_cable",
@@ -888,7 +1180,13 @@
     "Частые ошибки: Подъём корпуса во время движения, сгибание локтей, рывки."
    ],
    "note": "",
-   "image": "s_rear_cable"
+   "image": "s_rear_cable",
+   "primary": [
+    "side_delts"
+   ],
+   "secondary": [
+    "trapezius"
+   ]
   },
   {
    "id": "r_bb_curl",
@@ -908,7 +1206,13 @@
     "Частые ошибки: Раскачивание корпусом, локти уходят вперёд, бросание веса вниз."
    ],
    "note": "",
-   "image": "r_bb_curl"
+   "image": "r_bb_curl",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearm"
+   ]
   },
   {
    "id": "r_hammer",
@@ -928,7 +1232,12 @@
     "Частые ошибки: Раскачка корпусом, локти гуляют вперёд-назад."
    ],
    "note": "",
-   "image": "r_hammer"
+   "image": "r_hammer",
+   "primary": [
+    "biceps",
+    "forearm"
+   ],
+   "secondary": []
   },
   {
    "id": "r_preacher",
@@ -948,7 +1257,13 @@
     "Частые ошибки: Отрыв локтей от подушки, бросание веса в нижней точке (риск для связок)."
    ],
    "note": "",
-   "image": "r_preacher"
+   "image": "r_preacher",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearm"
+   ]
   },
   {
    "id": "r_conc",
@@ -968,7 +1283,11 @@
     "Частые ошибки: Помощь корпусом, отрыв локтя от бедра."
    ],
    "note": "",
-   "image": "r_conc"
+   "image": "r_conc",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": []
   },
   {
    "id": "r_cable_curl",
@@ -988,7 +1307,13 @@
     "Частые ошибки: Раскачивание корпусом, локти уходят вперёд."
    ],
    "note": "",
-   "image": "r_cable_curl"
+   "image": "r_cable_curl",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearm"
+   ]
   },
   {
    "id": "r_incline_curl",
@@ -1008,7 +1333,11 @@
     "Частые ошибки: Локти уходят вперёд, рывки, отрыв головы и плеч от спинки."
    ],
    "note": "",
-   "image": "r_incline_curl"
+   "image": "r_incline_curl",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": []
   },
   {
    "id": "r_skull",
@@ -1028,7 +1357,11 @@
     "Частые ошибки: Локти разъезжаются в стороны, движение в плечах, слишком большой вес."
    ],
    "note": "",
-   "image": "r_skull"
+   "image": "r_skull",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": []
   },
   {
    "id": "r_rope",
@@ -1048,7 +1381,11 @@
     "Частые ошибки: Локти гуляют вперёд-назад, наваливание корпусом."
    ],
    "note": "",
-   "image": "r_rope"
+   "image": "r_rope",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": []
   },
   {
    "id": "r_cgbp",
@@ -1068,7 +1405,14 @@
     "Частые ошибки: Слишком узкий хват (нагрузка на запястья), локти разведены в стороны."
    ],
    "note": "",
-   "image": "r_cgbp"
+   "image": "r_cgbp",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "chest",
+    "front_delts"
+   ]
   },
   {
    "id": "r_bench_dips",
@@ -1088,7 +1432,14 @@
     "Частые ошибки: Слишком глубокое опускание (нагрузка на плечи), локти в стороны, таз далеко от скамьи."
    ],
    "note": "",
-   "image": "r_bench_dips"
+   "image": "r_bench_dips",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "front_delts",
+    "chest"
+   ]
   },
   {
    "id": "r_oh_db",
@@ -1108,7 +1459,11 @@
     "Частые ошибки: Локти разводятся в стороны, прогиб поясницы, движение плечами."
    ],
    "note": "",
-   "image": "r_oh_db"
+   "image": "r_oh_db",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": []
   },
   {
    "id": "r_kickback",
@@ -1128,7 +1483,11 @@
     "Частые ошибки: Плечо опускается и раскачивается, рывки."
    ],
    "note": "",
-   "image": "r_kickback"
+   "image": "r_kickback",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": []
   },
   {
    "id": "q1",
@@ -1148,7 +1507,16 @@
     "Частые ошибки: Колени заваливаются внутрь, отрыв пяток, круглая спина, «клевок» корпусом вперёд."
    ],
    "note": "Работай в силовой раме с ограничителями или со страхующим.",
-   "image": "q1"
+   "image": "q1",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors",
+    "lower_back",
+    "hamstrings"
+   ]
   },
   {
    "id": "q4",
@@ -1168,7 +1536,14 @@
     "Частые ошибки: Колени внутрь, отрыв пяток, наклон корпуса с круглой спиной."
    ],
    "note": "",
-   "image": "q4"
+   "image": "q4",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors"
+   ]
   },
   {
    "id": "l_smith_squat",
@@ -1188,7 +1563,14 @@
     "Частые ошибки: Стопы точно под грифом (нагрузка на колени), отрыв пяток, круглая спина."
    ],
    "note": "",
-   "image": "l_smith_squat"
+   "image": "l_smith_squat",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors"
+   ]
   },
   {
    "id": "l_front_squat",
@@ -1208,7 +1590,15 @@
     "Частые ошибки: Опускание локтей и заваливание корпуса вперёд, отрыв пяток."
    ],
    "note": "",
-   "image": "l_front_squat"
+   "image": "l_front_squat",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [
+    "glutes",
+    "abs",
+    "lower_back"
+   ]
   },
   {
    "id": "l_lunge",
@@ -1228,7 +1618,15 @@
     "Частые ошибки: Короткий шаг (колено далеко за носок), заваливание колена внутрь, наклон корпуса."
    ],
    "note": "",
-   "image": "l_lunge"
+   "image": "l_lunge",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "adductors"
+   ]
   },
   {
    "id": "l_walk_lunge",
@@ -1248,7 +1646,16 @@
     "Частые ошибки: Узкая колея и потеря равновесия, колено заваливается внутрь."
    ],
    "note": "",
-   "image": "l_walk_lunge"
+   "image": "l_walk_lunge",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "adductors",
+    "calves"
+   ]
   },
   {
    "id": "l_ext",
@@ -1268,7 +1675,11 @@
     "Частые ошибки: Бросание веса, рывки, отрыв таза от сиденья."
    ],
    "note": "",
-   "image": "l_ext"
+   "image": "l_ext",
+   "primary": [
+    "quads"
+   ],
+   "secondary": []
   },
   {
    "id": "l_seated_curl",
@@ -1288,7 +1699,13 @@
     "Частые ошибки: Отрыв бёдер, рывки, неполная амплитуда."
    ],
    "note": "",
-   "image": "l_seated_curl"
+   "image": "l_seated_curl",
+   "primary": [
+    "hamstrings"
+   ],
+   "secondary": [
+    "calves"
+   ]
   },
   {
    "id": "l_seated_calf",
@@ -1308,7 +1725,11 @@
     "Частые ошибки: Пружинящие короткие повторы, отсутствие паузы вверху."
    ],
    "note": "",
-   "image": "l_seated_calf"
+   "image": "l_seated_calf",
+   "primary": [
+    "calves"
+   ],
+   "secondary": []
   },
   {
    "id": "l_press_calf",
@@ -1328,7 +1749,11 @@
     "Частые ошибки: Сгибание коленей, короткая амплитуда. Не снимай ноги с платформы без фиксаторов."
    ],
    "note": "",
-   "image": "l_press_calf"
+   "image": "l_press_calf",
+   "primary": [
+    "calves"
+   ],
+   "secondary": []
   },
   {
    "id": "l_adduct",
@@ -1348,7 +1773,11 @@
     "Частые ошибки: Раскачивание корпусом, рывки."
    ],
    "note": "",
-   "image": "l_adduct"
+   "image": "l_adduct",
+   "primary": [
+    "adductors"
+   ],
+   "secondary": []
   },
   {
    "id": "l_bridge",
@@ -1368,7 +1797,13 @@
     "Частые ошибки: Прогиб в пояснице вверху, толчок носками вместо пяток."
    ],
    "note": "",
-   "image": "l_bridge"
+   "image": "l_bridge",
+   "primary": [
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings"
+   ]
   },
   {
    "id": "l_stepup",
@@ -1388,7 +1823,14 @@
     "Частые ошибки: Толчок нижней ногой, колено заваливается внутрь, высокая неустойчивая опора."
    ],
    "note": "",
-   "image": "l_stepup"
+   "image": "l_stepup",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings"
+   ]
   },
   {
    "id": "l_goodmorning",
@@ -1408,7 +1850,14 @@
     "Частые ошибки: Круглая спина, слишком большой вес, сгибание коленей превращает в присед."
    ],
    "note": "",
-   "image": "l_goodmorning"
+   "image": "l_goodmorning",
+   "primary": [
+    "hamstrings",
+    "lower_back"
+   ],
+   "secondary": [
+    "glutes"
+   ]
   },
   {
    "id": "l_plie",
@@ -1428,7 +1877,14 @@
     "Частые ошибки: Колени заваливаются внутрь, наклон корпуса вперёд."
    ],
    "note": "",
-   "image": "l_plie"
+   "image": "l_plie",
+   "primary": [
+    "adductors",
+    "glutes"
+   ],
+   "secondary": [
+    "quads"
+   ]
   },
   {
    "id": "l_smith_hack",
@@ -1448,7 +1904,13 @@
     "Частые ошибки: Круглая спина, отрыв пяток, сгибание рук."
    ],
    "note": "",
-   "image": "l_smith_hack"
+   "image": "l_smith_hack",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [
+    "glutes"
+   ]
   },
   {
    "id": "p_legraise",
@@ -1468,7 +1930,13 @@
     "Частые ошибки: Прогиб поясницы, бросание ног, рывки."
    ],
    "note": "",
-   "image": "p_legraise"
+   "image": "p_legraise",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "obliques"
+   ]
   },
   {
    "id": "p_sideplank",
@@ -1488,7 +1956,14 @@
     "Частые ошибки: Провисание таза, заваливание корпуса вперёд или назад. В поле «повт.» записывай секунды."
    ],
    "note": "",
-   "image": "p_sideplank"
+   "image": "p_sideplank",
+   "primary": [
+    "obliques"
+   ],
+   "secondary": [
+    "abs",
+    "glutes"
+   ]
   },
   {
    "id": "p_cable_crunch",
@@ -1508,7 +1983,13 @@
     "Частые ошибки: Работа руками и сгибание в тазе вместо скручивания корпуса."
    ],
    "note": "",
-   "image": "p_cable_crunch"
+   "image": "p_cable_crunch",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "obliques"
+   ]
   },
   {
    "id": "p_rollout",
@@ -1528,7 +2009,14 @@
     "Частые ошибки: Прогиб поясницы, слишком большая амплитуда на первых тренировках."
    ],
    "note": "",
-   "image": "p_rollout"
+   "image": "p_rollout",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "lats",
+    "obliques"
+   ]
   },
   {
    "id": "p_crossbody",
@@ -1548,7 +2036,12 @@
     "Частые ошибки: Тянешь голову руками, рывки, отрыв поясницы."
    ],
    "note": "",
-   "image": "p_crossbody"
+   "image": "p_crossbody",
+   "primary": [
+    "obliques",
+    "abs"
+   ],
+   "secondary": []
   },
   {
    "id": "p_sidebend",
@@ -1568,7 +2061,11 @@
     "Частые ошибки: Наклон вперёд или назад, две гантели одновременно (уравновешивают друг друга)."
    ],
    "note": "",
-   "image": "p_sidebend"
+   "image": "p_sidebend",
+   "primary": [
+    "obliques"
+   ],
+   "secondary": []
   },
   {
    "id": "p_leglift",
@@ -1588,7 +2085,11 @@
     "Частые ошибки: Прогиб поясницы, бросание ног."
    ],
    "note": "",
-   "image": "p_leglift"
+   "image": "p_leglift",
+   "primary": [
+    "abs"
+   ],
+   "secondary": []
   }
  ]
 }

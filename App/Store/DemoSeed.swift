@@ -8,8 +8,9 @@ enum DemoSeed {
 
     static var initialTab: Int {
         switch screen {
-        case "history": return 1
-        case "settings", "plan", "library": return 2
+        case "atlas", "muscle", "exercise": return 1
+        case "history": return 2
+        case "settings", "plan", "library": return 3
         default: return 0
         }
     }
@@ -19,6 +20,15 @@ enum DemoSeed {
         switch screen {
         case "plan": return [.plan, .day("A")]
         case "library": return [.plan, .day("A"), .library(pickFor: "A")]
+        default: return []
+        }
+    }
+
+    /// Экран внутри вкладки «Упражнения».
+    static var exercisesPath: [ExercisesRoute] {
+        switch screen {
+        case "muscle": return [.muscle("lats")]
+        case "exercise": return [.exercise("a1w")]
         default: return []
         }
     }

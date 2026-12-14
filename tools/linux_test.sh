@@ -23,6 +23,9 @@ import Foundation
 func loadTestLibrary() -> ExerciseLibrary {
   try! ExerciseLibrary.load(from: Data(contentsOf: URL(fileURLWithPath: "/app/App/Resources/library.json")))
 }
+func loadTestAtlas() -> MuscleAtlas {
+  try! MuscleAtlas.load(from: Data(contentsOf: URL(fileURLWithPath: "/app/App/Resources/atlas.json")))
+}
 func loadTestPlan() -> Plan {
   try! Plan.load(from: Data(contentsOf: URL(fileURLWithPath: "/app/App/Resources/plan.json")))
 }
@@ -30,7 +33,7 @@ EOF
 python3 - "$ROOT/Tests/WorkoutStoreTests.swift" "$H/Tests/PodkhodTests/WorkoutStoreTests.swift" <<'EOF'
 import re, sys
 s = open(sys.argv[1]).read()
-s = s.replace("ExerciseLibrary.bundled", "loadTestLibrary()").replace("Plan.bundledDefault", "loadTestPlan()")
+s = s.replace("ExerciseLibrary.bundled", "loadTestLibrary()").replace("Plan.bundledDefault", "loadTestPlan()").replace("MuscleAtlas.bundled", "loadTestAtlas()")
 # Картинки лежат в бандле iOS-приложения — на Linux этот цикл пропускаем.
 s = re.sub(r"        for ex in testLibrary.exercises \{\n            XCTAssertNotNil\(Bundle.*?\n        \}\n", "", s, flags=re.S)
 # Linux XCTest не поддерживает @MainActor-класс тестов: переносим изоляцию на методы.

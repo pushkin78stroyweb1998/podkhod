@@ -374,6 +374,40 @@ final class WorkoutStore {
 
     func lastDate(dayID: String) -> Date? { lastRecord(dayID: dayID)?.date }
 
+    /// Статистика упражнения по истории: сколько раз делали, лучший вес, последние результаты.
+    struct ExerciseStats {
+        var sessions: Int = 0
+        var bestWeight: Double?
+        var bestReps: Int?
+        var lastDate: Date?
+        var lastSets: [SetLog] = []
+        var tonnage: Double = 0
+    }
+
+    func stats(for exerciseID: String) -> ExerciseStats {
+        var st = ExerciseStats()
+        for rec in state.history {
+            let done = (rec.logs[exerciseID] ?? []).filter(\.done)
+            guard !done.isEmpty else { continue }
+            st.sessions += 1
+            st.lastDate = rec.date
+            st.lastSets = done
+            st.tonnage += done.reduce(0) { $0 + $1.volume }
+            for l in done {
+                if let w = l.weightValue, w > (st.bestWeight ?? -1) {
+                    st.bestWeight = w
+                    st.bestReps = l.repsValue
+                }
+            }
+        }
+        return st
+    }
+
+    /// Дни программы, в которых есть упражнение.
+    func days(containing exerciseID: String) -> [TrainingDay] {
+        program.days.filter { d in d.exercises.contains { $0.id == exerciseID } }
+    }
+
     func title(of record: WorkoutRecord) -> String {
         hasDay(record.dayID) ? day(record.dayID).title : (record.dayTitle ?? "Тренировка")
     }

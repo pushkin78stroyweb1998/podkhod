@@ -15,6 +15,11 @@ struct LibraryExercise: Codable, Identifiable, Hashable {
     let technique: [String]
     let note: String
     let image: String
+    /// Основные и вспомогательные мышцы (ключи атласа).
+    let primary: [String]
+    let secondary: [String]
+
+    func works(_ muscle: String) -> Bool { primary.contains(muscle) || secondary.contains(muscle) }
 }
 
 struct ExerciseLibrary: Codable {
@@ -108,6 +113,8 @@ struct Exercise: Codable, Identifiable, Hashable {
     let note: String
     var rest: Int
     let image: String
+    let primary: [String]
+    let secondary: [String]
 
     init(_ lib: LibraryExercise, item: PlanItem? = nil, code: String = "") {
         id = lib.id
@@ -123,6 +130,8 @@ struct Exercise: Codable, Identifiable, Hashable {
         note = lib.note
         rest = item?.rest ?? lib.rest
         image = lib.image
+        primary = lib.primary
+        secondary = lib.secondary
     }
 
     /// Текст бейджа: код в программе или первая буква группы мышц.
