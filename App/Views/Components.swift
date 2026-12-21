@@ -215,7 +215,11 @@ struct ArtImage: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        if let ui = ArtCache.image(name) {
+        if name.hasPrefix("photo:") {
+            if let data = Data(base64Encoded: String(name.dropFirst(6).dropLast(2))), let ui = UIImage(data: data) {
+                Image(uiImage: ui).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 9))
+            } else { Image(systemName: "dumbbell").foregroundStyle(theme.acc) }
+        } else if let ui = ArtCache.image(name) {
             if theme.isDark {
                 Image(uiImage: ui).resizable().scaledToFit().colorInvert().blendMode(.screen).opacity(0.92)
             } else {
@@ -233,7 +237,7 @@ struct ExerciseArt: View {
     var body: some View {
         HStack(spacing: 6) {
             ArtImage(name: "\(image)_1")
-            ArtImage(name: "\(image)_2")
+            if !image.hasPrefix("photo:") { ArtImage(name: "\(image)_2") }
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)

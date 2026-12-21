@@ -52,7 +52,7 @@ struct HomeView: View {
                             isPresented: Binding(get: { pendingDayID != nil }, set: { if !$0 { pendingDayID = nil } }),
                             titleVisibility: .visible) {
             Button("Сохранить её и начать новую") {
-                store.finish()
+                store.finishFromControls()
                 store.summary = nil
                 openDayID = pendingDayID
             }
@@ -87,7 +87,7 @@ struct HomeView: View {
         let isActive = store.active?.dayID == d.id
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Pill(text: isActive ? "В процессе" : "Следующая", color: isActive ? theme.rest : theme.acc)
+                Pill(text: isActive ? (store.isPaused ? "Пауза" : "В процессе") : "Следующая", color: isActive ? theme.rest : theme.acc)
                 Spacer()
                 if let last = store.lastDate(dayID: d.id) {
                     Text("прошлая — " + Fmt.date(last, "EE, d MMM"))

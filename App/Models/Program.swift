@@ -48,6 +48,7 @@ struct ExerciseLibrary: Codable {
 // MARK: - Программа пользователя
 
 struct PlanItem: Codable, Hashable, Identifiable {
+    var block: String?
     var exerciseID: String
     var sets: Int
     var reps: String

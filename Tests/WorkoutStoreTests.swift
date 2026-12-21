@@ -360,4 +360,91 @@ final class WorkoutStoreTests: XCTestCase {
         XCTAssertTrue(s2.log("b1", 0).done)
         XCTAssertEqual(s2.phase, .stopped(restTarget: 120))
     }
+
+    func testRemoteSequenceAndReplay() throws {
+        let s = makeStore()
+        s.begin(dayID: "A"); s.startSet()
+        let rev = try XCTUnwrap(s.active?.revision)
+        XCTAssertFalse(s.performRemote(.resume, revision: rev, screen: .working))
+        clock.advance(24)
+        XCTAssertTrue(s.performRemote(.stopRest, revision: rev, screen: .working))
+        XCTAssertTrue(s.isResting)
+        XCTAssertFalse(s.performRemote(.stopRest, revision: rev, screen: .working))
+        let rest = try XCTUnwrap(s.active?.revision)
+        clock.advance(151)
+        XCTAssertTrue(s.performRemote(.more, revision: rest, screen: .ready))
+        XCTAssertEqual(fx.scheduledRestEnd, clock.now.addingTimeInterval(30))
+        XCTAssertEqual(s.active?.restTotal, 150)
+        let extended = try XCTUnwrap(s.active?.revision)
+        XCTAssertTrue(s.performRemote(.skipRest, revision: extended, screen: .rest))
+        XCTAssertNil(fx.scheduledRestEnd)
+        XCTAssertTrue(s.performRemote(.skipExercise, revision: try XCTUnwrap(s.active?.revision), screen: .ready))
+        XCTAssertEqual(s.currentExerciseID, "a2")
+        XCTAssertEqual(s.doneSetsCount, 1)
+    }
+
+    func testPauseAcrossRelaunchAndConfirmFinish() throws {
+        let f = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: f) }
+        let s = makeStore(file: f); s.begin(dayID: "A"); s.startSet()
+        clock.advance(7); s.pauseWorkout(); clock.advance(42)
+        let t = makeStore(file: f)
+        XCTAssertTrue(t.isPaused); XCTAssertEqual(t.elapsed, 7)
+        t.resumeWorkout(); clock.advance(3); t.stopSet(); t.startRest()
+        XCTAssertEqual(t.log("a1w", 0).duration, 10)
+        XCTAssertEqual(t.log("a1w", 0).repsSuggested, true)
+        clock.advance(20); t.pauseWorkout(); clock.advance(360); t.tick()
+        XCTAssertNil(fx.scheduledRestEnd); t.resumeWorkout()
+        XCTAssertEqual(fx.scheduledRestEnd, clock.now.addingTimeInterval(130))
+        clock.advance(5); t.pauseWorkout()
+        XCTAssertTrue(t.performRemote(.finish, revision: try XCTUnwrap(t.active?.revision), screen: .paused))
+        XCTAssertTrue(t.history.isEmpty)
+        XCTAssertTrue(t.performRemote(.confirm, revision: try XCTUnwrap(t.active?.revision), screen: .confirm))
+        XCTAssertEqual(t.history.last?.duration, 35); XCTAssertEqual(t.history.last?.restTotal, 25)
+        XCTAssertEqual(t.history.last?.end, clock.now)
+    }
+
+    func testRoundsSwapBonusAndUndo() throws {
+        let s = makeStore(); s.groupExercises(dayID: "A", ids: ["a1w","a2"])
+        s.begin(dayID: "A"); s.startSet(); s.stopSet()
+        XCTAssertEqual(s.currentExerciseID, "a2")
+        s.startSet(); s.stopSet(); XCTAssertEqual(s.currentExerciseID, "a1w")
+        let old = try XCTUnwrap(s.active?.revision)
+        s.undoLast(); XCTAssertTrue(s.isWorking); XCTAssertEqual(s.currentExerciseID, "a2")
+        XCTAssertNotEqual(old, s.active?.revision); s.stopSet()
+        s.extraSet("a1w"); XCTAssertEqual(s.exercise("a1w")?.sets, 5)
+        XCTAssertEqual(s.plan.days.first?.items.first?.sets, 4)
+        s.undoLast(); XCTAssertEqual(s.exercise("a1w")?.sets, 4)
+        s.swapExercise("a3", with: "b1"); XCTAssertTrue(s.day("A").exercises.contains { $0.id == "b1" })
+        s.discardActive(); XCTAssertFalse(s.day("A").exercises.contains { $0.id == "b1" })
+    }
+
+    func testSkipThroughLastExerciseAndUndo() throws {
+        let s = makeStore(); s.begin(dayID: "A"); s.startSet(); s.stopSet(auto: false)
+        for _ in s.day("A").exercises { s.skipExercise() }
+        XCTAssertNil(s.currentRef); XCTAssertEqual(s.controlScreen, .complete)
+        guard case .stopped = s.phase else { return XCTFail("Нет кнопки завершения") }
+        s.undoLast(); XCTAssertNotNil(s.currentRef)
+    }
+
+    func testInvalidMetricStringsDoNotAffectStats() {
+        XCTAssertNil(SetLog(weight: "inf").weightValue)
+        XCTAssertNil(SetLog(weight: "1e80").weightValue)
+        XCTAssertNil(SetLog(reps: "-12").repsValue)
+    }
+
+    func testLegacy12AndExpiredCard() throws {
+        let f = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: f) }
+        let st = makeStore(file: f); st.begin(dayID: "A"); st.startSet(); st.stopSet(); st.startRest()
+        var obj = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: f)) as? [String:Any])
+        obj["custom"] = nil; obj["measurements"] = nil
+        var a = try XCTUnwrap(obj["active"] as? [String:Any]); a["revision"] = nil; obj["active"] = a
+        try JSONSerialization.data(withJSONObject: obj).write(to: f)
+        let t = makeStore(file: f); XCTAssertEqual(t.doneSetsCount, 1); XCTAssertTrue(t.isResting)
+        t.resendControls(); let rev = try XCTUnwrap(t.active?.revision)
+        clock.advance(160); XCTAssertFalse(t.performRemote(.extend, revision: rev, screen: .rest))
+        XCTAssertTrue(t.performRemote(.start, revision: rev, screen: .ready))
+        XCTAssertTrue(t.isWorking); XCTAssertEqual(t.active?.restTotal, 150)
+    }
 }

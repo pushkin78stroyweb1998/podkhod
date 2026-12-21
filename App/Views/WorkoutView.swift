@@ -27,7 +27,14 @@ struct WorkoutView: View {
                     ProgressBar(value: store.progress)
                         .padding(.horizontal, 16)
                         .padding(.bottom, 6)
-                    if store.isResting {
+                    if store.isPaused {
+                        Spacer()
+                        Image(systemName: "pause.circle.fill").font(.system(size: 66)).foregroundStyle(theme.acc)
+                        Text("Тренировка на паузе").font(.title2.bold()).padding(.top)
+                        Text(Fmt.long(store.elapsed)).font(.largeTitle.monospacedDigit()).padding(6)
+                        Text(store.nextSetText).font(.subheadline).multilineTextAlignment(.center).foregroundStyle(theme.mut).padding()
+                        Spacer()
+                    } else if store.isResting {
                         RestPanel(onTech: { techExercise = $0 })
                             .transition(.opacity)
                     } else {
@@ -37,27 +44,35 @@ struct WorkoutView: View {
                 }
                 .animation(.easeInOut(duration: 0.25), value: store.isResting)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    ControlDock(onFinish: { confirmFinish = true })
+                    if store.isPaused {
+                        Button { store.resumeWorkout() } label: { Label("Продолжить", systemImage: "play.fill") }
+                            .buttonStyle(BigButtonStyle(bg: theme.acc, fg: theme.onAcc, height: 60, font: .headline)).padding()
+                    } else {
+                        ControlDock(onFinish: { confirmFinish = true })
+                    }
                 }
             }
         }
         .foregroundStyle(theme.fg)
         .onAppear {
-            store.begin(dayID: dayID)
+            if store.summary == nil { store.begin(dayID: dayID) }
             UIApplication.shared.isIdleTimerDisabled = keepAwake
             if DemoSeed.screen == "tech" { techExercise = store.exercise("a1w") }
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of: store.active == nil) { _, ended in
+            if ended && store.summary == nil { dismiss() }
+        }
         .sheet(item: $techExercise) { ex in
             TechniqueSheet(exercise: ex)
                 .environment(\.theme, theme)
                 .preferredColorScheme(theme.isDark ? .dark : .light)
         }
         .alert("Завершить тренировку?", isPresented: $confirmFinish) {
-            Button("Завершить") { store.finish() }
+            Button("Завершить") { store.finishFromControls() }
             Button("Отмена", role: .cancel) {}
         } message: {
-            Text("Выполнено подходов: \(store.doneSetsCount) из \(day.totalSets). Результат сохранится в историю.")
+            Text("Выполнено подходов: \(store.doneSetsCount) из \(day.totalSets). Сохранятся только законченные подходы.")
         }
         .alert("Сбросить тренировку?", isPresented: $confirmDiscard) {
             Button("Сбросить", role: .destructive) {
@@ -78,7 +93,8 @@ struct WorkoutView: View {
 
     private func topBar(_ day: TrainingDay) -> some View {
         ZStack {
-            Text(store.isResting ? "Отдых" : day.title)
+            Text(store.isPaused ? "Пауза" : store.isResting ? "Отдых" : day.title)
+                .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 108)
                 .font(.system(size: 17, weight: .bold))
             HStack {
                 Button {
@@ -92,6 +108,17 @@ struct WorkoutView: View {
                 .foregroundStyle(theme.acc)
                 Spacer()
                 Menu {
+                    if store.active?.startedAt != nil {
+                        Button { if store.isPaused { store.resumeWorkout() } else { store.pauseWorkout() } } label: {
+                            Label(store.isPaused ? "Продолжить" : "Пауза тренировки", systemImage: store.isPaused ? "play.fill" : "pause.fill")
+                        }
+                    }
+                    if store.previousSession != nil {
+                        Button { store.undoLast() } label: { Label("Отменить последнее действие", systemImage: "arrow.uturn.backward") }
+                    }
+                    if UserDefaults.standard.bool(forKey: "wristControls"), store.active?.startedAt != nil {
+                        Button { store.resendControls() } label: { Label("Повторить уведомление", systemImage: "bell") }
+                    }
                     Button {
                         confirmFinish = true
                     } label: { Label("Завершить тренировку", systemImage: "checkmark.circle") }
@@ -200,6 +227,7 @@ struct ExerciseCard: View {
                 }
             }
 
+            SessionTools(exercise: exercise)
             ExerciseArt(image: exercise.image)
 
             VStack(spacing: 2) {
@@ -300,7 +328,7 @@ struct SetRow: View {
     private func binding(_ kp: WritableKeyPath<SetLog, String>) -> Binding<String> {
         Binding(
             get: { store.log(exercise.id, index)[keyPath: kp] },
-            set: { value in store.updateLog(exercise.id, index) { $0[keyPath: kp] = value } }
+            set: { value in store.updateLog(exercise.id, index) { $0[keyPath: kp] = value; if kp == \SetLog.reps { $0.repsSuggested = false } } }
         )
     }
 

@@ -89,7 +89,7 @@ struct LockScreenActivityView: View {
             }
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(isRest ? "Отдых" : (context.state.phase == "work" ? "Идёт подход" : "Готов к подходу"))
+                    Text(context.state.phase == "paused" ? "Пауза" : isRest ? "Отдых" : (context.state.phase == "work" ? "Идёт подход" : "Готов к подходу"))
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.6))
                     Text(context.state.exercise).font(.headline).lineLimit(1)

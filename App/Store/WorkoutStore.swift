@@ -55,13 +55,24 @@ protocol HealthProvider: AnyObject {
 @MainActor
 @Observable
 final class WorkoutStore {
-    let library: ExerciseLibrary
+    let baseLibrary: ExerciseLibrary
+    var library: ExerciseLibrary {
+        guard !state.custom.isEmpty else { return baseLibrary }
+        return ExerciseLibrary(groups: baseLibrary.groups, equip: baseLibrary.equip,
+                               legacyIDs: baseLibrary.legacyIDs, exercises: baseLibrary.exercises + state.custom)
+    }
+    var previousSession: Session?
+    @ObservationIgnored var controlsChanged: (() -> Void)?
+    var storageWarning: String?
+    var notificationIssue: String?
+    var probeResult: String?
+    private var unreadable = false
     let defaultPlan: Plan
     private(set) var state: PersistedState
     /// Итог только что завершённой тренировки (показывается на экране «Готово!»).
     var summary: WorkoutRecord?
     /// Момент окончания последнего отдыха — для подсказки «Отдых окончен!».
-    private(set) var restEndedAt: Date?
+    var restEndedAt: Date?
     /// Идёт поиск данных Apple Watch.
     private(set) var healthLoading = false
 
@@ -73,7 +84,7 @@ final class WorkoutStore {
 
     init(library: ExerciseLibrary, plan: Plan, fileURL: URL?, effects: WorkoutEffects,
          health: HealthProvider? = nil, now: @escaping () -> Date = Date.init) {
-        self.library = library
+        self.baseLibrary = library
         self.defaultPlan = plan
         self.fileURL = fileURL
         self.effects = effects
@@ -84,8 +95,13 @@ final class WorkoutStore {
             self.state = saved
         } else {
             self.state = PersistedState()
+            if let fileURL, FileManager.default.fileExists(atPath: fileURL.path) {
+                unreadable = true
+                storageWarning = "Не удалось прочитать данные. Исходный файл не изменён. Не удаляйте приложение."
+            }
         }
         migrateLegacy()
+        restEndedAt = state.active?.lastRestEnd
     }
 
     static func live() -> WorkoutStore {
@@ -108,13 +124,26 @@ final class WorkoutStore {
         persist()
     }
 
+    func replaceData(_ data: PersistedState) throws {
+        guard !unreadable, active == nil, data.active == nil else { throw CocoaError(.fileWriteNoPermission) }
+        if let fileURL {
+            let encoded = try JSONEncoder().encode(data)
+            if FileManager.default.fileExists(atPath: fileURL.path) {
+                let prev = fileURL.deletingLastPathComponent().appendingPathComponent("before-import.json")
+                try Data(contentsOf: fileURL).write(to: prev, options: .atomic)
+            }
+            try encoded.write(to: fileURL, options: .atomic)
+        }
+        previousSession = nil; summary = nil; state = data; storageWarning = nil
+    }
+
     private func persist() {
-        guard let fileURL else { return }
+        guard let fileURL, !unreadable else { return }
         do {
             let data = try JSONEncoder().encode(state)
             try data.write(to: fileURL, options: .atomic)
         } catch {
-            // Ошибка записи не должна ломать тренировку; состояние остаётся в памяти.
+            storageWarning = "Не удалось сохранить изменения. Проверьте свободное место."
         }
     }
 
@@ -164,7 +193,11 @@ final class WorkoutStore {
 
     var plan: Plan { state.plan ?? defaultPlan }
 
-    var program: Program { Program.build(plan, library: library) }
+    var program: Program {
+        var p = plan
+        if let a = active, let items = a.localItems, let i = p.days.firstIndex(where: { $0.id == a.dayID }) { p.days[i].items = items }
+        return Program.build(p, library: library)
+    }
 
     var isCustomPlan: Bool { state.plan != nil && state.plan != defaultPlan }
 
@@ -196,7 +229,12 @@ final class WorkoutStore {
             st.plan = p
             // Новые упражнения текущей тренировки получают строки подходов.
             if var s = st.active, let d = p.days.first(where: { $0.id == s.dayID }) {
-                for item in d.items {
+                if var local = s.localItems {
+                    let oldIDs = Set(plan.days.first(where: { $0.id == s.dayID })?.items.map(\.exerciseID) ?? [])
+                    for new in d.items where !oldIDs.contains(new.exerciseID) && !local.contains(where: { $0.exerciseID == new.exerciseID }) { local.append(new) }
+                    s.localItems = local
+                }
+                for item in s.localItems ?? d.items {
                     var arr = s.logs[item.exerciseID] ?? []
                     while arr.count < item.sets { arr.append(SetLog()) }
                     s.logs[item.exerciseID] = arr
@@ -259,6 +297,13 @@ final class WorkoutStore {
 
     /// Меняет подходы/повторы/отдых упражнения в дне (по умолчанию — в текущей тренировке или во всех днях).
     func setOverride(_ exerciseID: String, dayID: String? = nil, sets: Int? = nil, reps: String? = nil, rest: Int? = nil) {
+        if let a = active, dayID == nil || dayID == a.dayID,
+           var items = a.localItems, let index = items.firstIndex(where: { $0.exerciseID == exerciseID }) {
+            if let rest { items[index].rest = max(15,min(600,rest)) }
+            if let reps { items[index].reps = reps }
+            if let sets { items[index].sets = max(1,min(10,sets)) }
+            mutate { $0.active?.localItems = items }; return
+        }
         let target = dayID ?? (state.active.flatMap { contains(exerciseID, dayID: $0.dayID) ? $0.dayID : nil })
         editPlan { p in
             for di in p.days.indices where target == nil || p.days[di].id == target {
@@ -315,7 +360,9 @@ final class WorkoutStore {
             guard var s = st.active else { return }
             var arr = s.logs[exerciseID] ?? []
             while arr.count <= index { arr.append(SetLog()) }
+            let prior = arr[index].reps
             change(&arr[index])
+            if arr[index].reps != prior { arr[index].repsSuggested = false }
             s.logs[exerciseID] = arr
             st.active = s
         }
@@ -332,13 +379,14 @@ final class WorkoutStore {
     }
 
     func firstUndoneIndex(_ exerciseID: String) -> Int? {
-        guard let ex = exercise(exerciseID) else { return nil }
+        guard active?.skipped?.contains(exerciseID) != true, let ex = exercise(exerciseID) else { return nil }
         return (0..<ex.sets).first { !log(exerciseID, $0).done }
     }
 
     /// Следующий невыполненный подход: сначала в текущем упражнении, затем по порядку.
     func nextUndone(preferring exerciseID: String?) -> SetRef? {
         guard let s = state.active else { return nil }
+        if let exerciseID, let next = roundNext(exerciseID) { return next }
         if let exerciseID, let i = firstUndoneIndex(exerciseID) {
             return SetRef(exerciseID: exerciseID, index: i)
         }
@@ -364,7 +412,7 @@ final class WorkoutStore {
 
     var elapsed: TimeInterval {
         guard let start = state.active?.startedAt else { return 0 }
-        return now().timeIntervalSince(start)
+        return max(0, (active?.pausedAt ?? now()).timeIntervalSince(start) - (active?.pauseTotal ?? 0))
     }
 
     // MARK: - History helpers
@@ -482,7 +530,9 @@ final class WorkoutStore {
     func begin(dayID: String) {
         if let a = state.active, a.dayID == dayID { return }
         let d = day(dayID)
+        previousSession = nil; summary = nil
         var s = Session(dayID: dayID)
+        s.revision = UUID()
         for e in d.exercises { s.logs[e.id] = Array(repeating: SetLog(), count: e.sets) }
         if let first = d.exercises.first { s.current = SetRef(exerciseID: first.id, index: 0) }
         restEndedAt = nil
@@ -491,17 +541,21 @@ final class WorkoutStore {
 
     var canStartSet: Bool {
         guard state.active != nil else { return false }
-        return !isWorking
+        return !isWorking && !isPaused
     }
 
     func startSet(_ ref: SetRef? = nil) {
-        guard var s = state.active else { return }
+        guard !isPaused else { return }
+        tick()
+        guard var s = state.active, let target = ref ?? s.current ?? nextUndone(preferring: nil),
+              let dayEx = day(s.dayID).exercises.first(where: { $0.id == target.exerciseID }),
+              (0..<dayEx.sets).contains(target.index), !log(target.exerciseID, target.index).done else { return }
         if case .working = s.phase { return }
+        saveUndo(); s.lastRestEnd = nil; s.confirming = nil; s.revision = UUID()
         if case .resting(let since, _) = s.phase {
             s.restTotal += max(0, now().timeIntervalSince(since))
             effects.cancelRestEnd()
         }
-        guard let target = ref ?? s.current ?? nextUndone(preferring: nil) else { return }
         if s.startedAt == nil {
             s.startedAt = now()
             effects.requestPermissions()
@@ -512,7 +566,7 @@ final class WorkoutStore {
         mutate { $0.active = s }
         prefillWeight(target)
         effects.feedback(.start)
-        syncActivity()
+        syncActivity(); controlsChanged?()
     }
 
     private func prefillWeight(_ ref: SetRef) {
@@ -527,13 +581,16 @@ final class WorkoutStore {
         if let value { updateLog(ref.exerciseID, ref.index) { $0.weight = value } }
     }
 
-    func stopSet() {
+    func stopSet(auto: Bool? = nil) {
+        guard !isPaused else { return }
         guard var s = state.active, case .working(let since) = s.phase, let cur = s.current else { return }
+        saveUndo(); s.revision = UUID(); s.confirming = nil
         var arr = s.logs[cur.exerciseID] ?? []
         while arr.count <= cur.index { arr.append(SetLog()) }
         arr[cur.index].duration = max(0, now().timeIntervalSince(since))
         arr[cur.index].done = true
         if arr[cur.index].reps.isEmpty {
+            arr[cur.index].repsSuggested = true
             // Подставляем ожидаемые повторы — их легко поправить в строке подхода.
             if let last = lastLog(cur.exerciseID, cur.index), !last.reps.isEmpty {
                 arr[cur.index].reps = last.reps
@@ -548,15 +605,21 @@ final class WorkoutStore {
         let next = nextUndone(preferring: cur.exerciseID)
         mutate { $0.active?.current = next }
         effects.feedback(.stop)
-        if next != nil, UserDefaults.standard.bool(forKey: "autoRest") {
-            startRest()
+        let items = currentItems
+        let block = items.first { $0.exerciseID == cur.exerciseID }?.block
+        let withinRound = block != nil && next?.index == cur.index && items.first { $0.exerciseID == next?.exerciseID }?.block == block
+        if next != nil, auto ?? (!withinRound && UserDefaults.standard.bool(forKey: "autoRest")) {
+            startRest(remember: false)
         } else {
-            syncActivity()
+            syncActivity(); controlsChanged?()
         }
     }
 
-    func startRest() {
+    func startRest(remember: Bool = true) {
+        guard !isPaused else { return }
         guard var s = state.active, case .stopped(let target) = s.phase, s.current != nil else { return }
+        if remember { saveUndo() }
+        s.revision = UUID(); s.lastRestEnd = nil
         let start = now()
         let end = start.addingTimeInterval(TimeInterval(target))
         s.phase = .resting(since: start, until: end)
@@ -564,37 +627,44 @@ final class WorkoutStore {
         lastTickSecond = nil
         effects.scheduleRestEnd(at: end, title: "Отдых окончен", body: nextSetText)
         effects.feedback(.restStart)
-        syncActivity()
+        syncActivity(); controlsChanged?()
     }
 
     func adjustRest(_ delta: TimeInterval) {
         guard var s = state.active, case .resting(let since, let until) = s.phase else { return }
+        guard !isPaused else { return }
+        saveUndo(); s.revision = UUID()
         let newEnd = max(now().addingTimeInterval(1), until.addingTimeInterval(delta))
         s.phase = .resting(since: since, until: newEnd)
         mutate { $0.active = s }
         lastTickSecond = nil
         effects.scheduleRestEnd(at: newEnd, title: "Отдых окончен", body: nextSetText)
-        syncActivity()
+        syncActivity(); controlsChanged?()
     }
 
     func skipRest() {
+        guard !isPaused else { return }
+        tick()
         guard var s = state.active, case .resting(let since, _) = s.phase else { return }
+        saveUndo(); s.revision = UUID(); s.lastRestEnd = nil
         s.restTotal += max(0, now().timeIntervalSince(since))
         s.phase = .ready
         mutate { $0.active = s }
         effects.cancelRestEnd()
         restEndedAt = nil
-        syncActivity()
+        syncActivity(); controlsChanged?()
     }
 
     /// Вызывается 4 раза в секунду: сигналы 3-2-1 и окончание отдыха.
     func tick() {
+        guard !isPaused else { return }
         guard let s = state.active, case .resting(let since, let until) = s.phase else { return }
         let left = until.timeIntervalSince(now())
         if left <= 0 {
             mutate { st in
                 st.active?.restTotal += max(0, until.timeIntervalSince(since))
                 st.active?.phase = .ready
+                st.active?.lastRestEnd = until
             }
             restEndedAt = now()
             lastTickSecond = nil
@@ -621,9 +691,10 @@ final class WorkoutStore {
 
     @discardableResult
     func finish() -> WorkoutRecord? {
+        tick()
         guard var s = state.active else { return nil }
         if case .resting(let since, _) = s.phase {
-            s.restTotal += max(0, now().timeIntervalSince(since))
+            s.restTotal += max(0, (s.pausedAt ?? now()).timeIntervalSince(since))
             effects.cancelRestEnd()
         }
         if case .working = s.phase { return nil }
@@ -643,9 +714,10 @@ final class WorkoutStore {
                 prs.append(PersonalRecord(exerciseID: e.id, name: e.name, weight: best.0, reps: best.1, previous: previous))
             }
         }
-        let record = WorkoutRecord(dayID: s.dayID, date: start, duration: max(0, now().timeIntervalSince(start)),
+        var record = WorkoutRecord(dayID: s.dayID, date: start, duration: elapsed,
                                    restTotal: s.restTotal, plannedSets: d.totalSets, logs: s.logs, prs: prs,
                                    dayTitle: d.title, dayLetter: d.letter)
+        record.actualEnd = now()
         let hasAny = record.doneSets > 0
         mutate { st in
             if hasAny { st.history.append(record) }
@@ -653,6 +725,7 @@ final class WorkoutStore {
         }
         restEndedAt = nil
         summary = hasAny ? record : nil
+        previousSession = nil; controlsChanged?()
         effects.activity(nil)
         if hasAny, healthKitActive {
             let id = record.id
@@ -845,6 +918,7 @@ final class WorkoutStore {
         effects.activity(nil)
         restEndedAt = nil
         mutate { $0.active = nil }
+        previousSession = nil; controlsChanged?()
     }
 
     // MARK: - Live Activity
@@ -876,6 +950,7 @@ final class WorkoutStore {
         case .ready:
             break
         }
+        if isPaused { snap.phase = "paused"; snap.end = nil; snap.detail = "Тренировка на паузе" }
         effects.activity(snap)
     }
 }

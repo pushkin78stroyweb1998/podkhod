@@ -2,12 +2,14 @@ import SwiftUI
 import UserNotifications
 
 @main
+@MainActor
 struct PodkhodApp: App {
     @State private var store: WorkoutStore
 
     init() {
-        UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
-        _store = State(initialValue: DemoSeed.storeIfRequested() ?? WorkoutStore.live())
+        let value = DemoSeed.storeIfRequested() ?? WorkoutStore.live()
+        _store = State(initialValue: value)
+        if DemoSeed.screen == nil { NotificationDelegate.shared.connect(value) }
     }
 
     var body: some Scene {
@@ -37,6 +39,9 @@ struct RootView: View {
             HistoryView()
                 .tabItem { Label("История", systemImage: "list.bullet.rectangle.portrait") }
                 .tag(2)
+            TrendsView()
+                .tabItem { Label("Прогресс", systemImage: "chart.xyaxis.line") }
+                .tag(4)
             SettingsView()
                 .tabItem { Label("Настройки", systemImage: "gearshape.fill") }
                 .tag(3)
@@ -44,6 +49,9 @@ struct RootView: View {
         .tint(theme.acc)
         .environment(\.theme, theme)
         .preferredColorScheme(theme.isDark ? .dark : .light)
+        .safeAreaInset(edge: .top) {
+            if let message = store.storageWarning { Text(message).font(.footnote).padding(10).background(.red).foregroundStyle(.white) }
+        }
         .onReceive(ticker) { _ in store.tick() }
         .onOpenURL { url in _ = store.handleURL(url) }
         .onChange(of: scenePhase) { _, newPhase in

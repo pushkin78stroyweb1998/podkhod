@@ -5,6 +5,7 @@ enum SettingsRoute: Hashable {
     case plan
     case day(String)
     case library(pickFor: String?)
+    case myData, wrist
     case shortcutSetup
 }
 

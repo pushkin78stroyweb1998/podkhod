@@ -31,7 +31,7 @@ struct PlanEditorView: View {
                         .padding(.vertical, 4)
                     }
                     .listRowBackground(theme.s1)
-                    .deleteDisabled(days.count <= 1)
+                    .deleteDisabled(days.count <= 1 || store.active?.dayID == d.id)
                 }
                 .onMove { store.moveDays(from: $0, to: $1) }
                 .onDelete { idx in
@@ -56,7 +56,7 @@ struct PlanEditorView: View {
                     Text("Библиотека упражнений · \(store.library.exercises.count)")
                 }
                 .listRowBackground(theme.s1)
-                if store.isCustomPlan {
+                if store.isCustomPlan && store.active == nil {
                     Button(role: .destructive) { confirmReset = true } label: {
                         Text("Вернуть программу по умолчанию")
                     }
@@ -112,6 +112,15 @@ struct DayEditorView: View {
                 Text("Название дня")
             }
 
+            if store.active?.dayID == dayID {
+                Section { Text("Заверши текущую тренировку, чтобы изменить программу этого дня.") }
+            } else if day.exercises.count > 1 {
+                Section {
+                    NavigationLink { RoundEditor(dayID: dayID) } label: {
+                        Label("Суперсеты и круги", systemImage: "arrow.triangle.2.circlepath")
+                    }.listRowBackground(theme.s1)
+                }
+            }
             Section {
                 ForEach(day.exercises) { ex in
                     row(ex)
@@ -139,6 +148,7 @@ struct DayEditorView: View {
         .background(theme.bg.ignoresSafeArea())
         .foregroundStyle(theme.fg)
         .tint(theme.acc)
+        .disabled(store.active?.dayID == dayID)
         .navigationTitle(day.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)

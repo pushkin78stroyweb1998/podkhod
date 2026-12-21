@@ -5,12 +5,18 @@ struct SetLog: Codable, Hashable {
     var reps: String = ""
     var duration: TimeInterval?
     var done: Bool = false
+    var repsSuggested: Bool?
 
     var weightValue: Double? {
-        Double(weight.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces))
+        guard let value = Double(weight.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)),
+              (0...10000).contains(value) else { return nil }
+        return value
     }
 
-    var repsValue: Int? { Int(reps.trimmingCharacters(in: .whitespaces)) }
+    var repsValue: Int? {
+        guard let value = Int(reps.trimmingCharacters(in: .whitespaces)), (0...10000).contains(value) else { return nil }
+        return value
+    }
 
     var volume: Double { (weightValue ?? 0) * Double(repsValue ?? 0) }
 }
@@ -38,6 +44,14 @@ struct Session: Codable {
     var current: SetRef?
     var phase: Phase = .ready
     var restTotal: TimeInterval = 0
+    var pausedAt: Date?
+    var pauseTotal: TimeInterval?
+    var localItems: [PlanItem]?
+    var skipped: [String]?
+    var revision: UUID?
+    var confirming: Bool?
+    var lastRestEnd: Date?
+
 }
 
 struct PersonalRecord: Codable, Hashable, Identifiable {
@@ -100,7 +114,8 @@ struct WorkoutRecord: Codable, Identifiable, Hashable {
         self.health = health
     }
 
-    var end: Date { date.addingTimeInterval(duration) }
+    var actualEnd: Date?
+    var end: Date { actualEnd ?? date.addingTimeInterval(duration) }
 
     var doneSets: Int { logs.values.reduce(0) { $0 + $1.filter(\.done).count } }
 
@@ -116,6 +131,8 @@ struct ExerciseOverride: Codable, Hashable {
 }
 
 struct PersistedState: Codable {
+    var measurements: [BodyEntry] = []
+    var custom: [LibraryExercise] = []
     var active: Session?
     var history: [WorkoutRecord] = []
     /// Устаревшие правки программы версии 1.0; при загрузке переносятся в `plan`.
@@ -127,6 +144,8 @@ struct PersistedState: Codable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        custom = try c.decodeIfPresent([LibraryExercise].self, forKey: .custom) ?? []
+        measurements = try c.decodeIfPresent([BodyEntry].self, forKey: .measurements) ?? []
         active = try c.decodeIfPresent(Session.self, forKey: .active)
         history = try c.decodeIfPresent([WorkoutRecord].self, forKey: .history) ?? []
         overrides = try c.decodeIfPresent([String: ExerciseOverride].self, forKey: .overrides) ?? [:]

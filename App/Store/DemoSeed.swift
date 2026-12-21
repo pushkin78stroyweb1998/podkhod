@@ -9,8 +9,9 @@ enum DemoSeed {
     static var initialTab: Int {
         switch screen {
         case "atlas", "muscle", "exercise": return 1
+        case "trends": return 4
         case "history": return 2
-        case "settings", "plan", "library", "healthsetup": return 3
+        case "data", "wrist", "settings", "plan", "library", "healthsetup": return 3
         default: return 0
         }
     }
@@ -18,6 +19,8 @@ enum DemoSeed {
     /// Экран внутри настроек для скриншотов конструктора.
     static var settingsPath: [SettingsRoute] {
         switch screen {
+        case "wrist": return [.wrist]
+        case "data": return [.myData]
         case "plan": return [.plan, .day("A")]
         case "library": return [.plan, .day("A"), .library(pickFor: "A")]
         case "healthsetup": return [.shortcutSetup]
@@ -35,7 +38,7 @@ enum DemoSeed {
     }
 
     static var opensWorkout: Bool {
-        ["work", "rest", "tech", "summary"].contains(screen ?? "")
+        ["pause", "work", "rest", "tech", "summary"].contains(screen ?? "")
     }
 
     static func storeIfRequested() -> WorkoutStore? {
@@ -92,7 +95,8 @@ enum DemoSeed {
             guard var s = st.active else { return }
             s.startedAt = now.addingTimeInterval(-18 * 60 - 42)
             switch screen {
-            case "work", "tech":
+            case "pause", "work", "tech":
+                if screen == "pause" { s.pausedAt = now }
                 s.logs["a1w"] = [SetLog(weight: "60", reps: "10", duration: 38, done: true),
                                 SetLog(weight: "65", reps: "8", duration: 41, done: true),
                                 SetLog(weight: "65"), SetLog()]

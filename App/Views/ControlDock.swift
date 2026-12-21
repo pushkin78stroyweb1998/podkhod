@@ -32,7 +32,7 @@ struct ControlDock: View {
             case .stopped(let target):
                 if store.currentRef == nil {
                     HStack {
-                        status(top: "Все подходы выполнены", title: "Проверь повторы и заверши")
+                        status(top: (store.active?.skipped ?? []).isEmpty ? "Все подходы выполнены" : "Остались пропущенные упражнения", title: "Проверь повторы и заверши")
                         Spacer()
                     }
                     Button(action: onFinish) {
