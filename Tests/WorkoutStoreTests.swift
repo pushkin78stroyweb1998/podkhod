@@ -44,6 +44,7 @@ final class WorkoutStoreTests: XCTestCase {
         for ex in testLibrary.exercises {
             XCTAssertNotNil(Bundle.main.path(forResource: "\(ex.image)_1", ofType: "jpg"), ex.id)
             XCTAssertNotNil(Bundle.main.path(forResource: "\(ex.image)_2", ofType: "jpg"), ex.id)
+            if ex.isCardio { XCTAssertNotNil(Bundle.main.path(forResource: "\(ex.image)_motion", ofType: "jpg"), ex.id) }
         }
     }
 
@@ -59,6 +60,69 @@ final class WorkoutStoreTests: XCTestCase {
         }
         for d in testPlan.days { for i in d.items { XCTAssertNotNil(lib.get(i.exerciseID), i.exerciseID) } }
         for (old, new) in lib.legacyIDs { XCTAssertNotNil(lib.get(new), old) }
+    }
+
+    func testCardioStepsAndProgramSharing() throws {
+        let s = makeStore(), id = "cardio_stepper", day = s.addDay()
+        XCTAssertTrue(testLibrary.get("cardio_bike")?.matches("велосипед") == true)
+        XCTAssertTrue(testLibrary.get("cardio_elliptical")?.matches("эллипс") == true)
+        s.addExercise(id, to: day); s.setOverride(id, dayID: day, cardioMinutes: 12)
+        let bytes = try ClubData.exportProgram(plan: s.plan, custom: [], includePhotos: false)
+        let imported = try ClubData.importProgram(bytes, into: s.state, baseLibrary: testLibrary)
+        XCTAssertEqual(imported.plan?.days.last?.items.first?.cardioMinutes, 12)
+        s.begin(dayID: day); s.startSet(); clock.advance(40)
+        s.updateLog(id, 0) { $0.cardio = CardioMetrics(level: "5", amount: "60") }
+        s.updateLog(id, 0) { $0.cardio?.amount = "2,7" }
+        s.stopSet(); s.extraSet(id); s.startSet(); clock.advance(20); s.stopSet()
+        let record = try XCTUnwrap(s.finish())
+        XCTAssertEqual(record.cardioDuration, 60)
+        XCTAssertEqual(record.logs[id]?.first?.cardio?.amount, "60")
+        XCTAssertTrue(s.lastTimeHint(id)?.contains("Шаги: 60") == true)
+        XCTAssertEqual(record.tonnage, 0)
+    }
+
+    func testCardioTargetsPauseAndBackup() throws {
+        let s = makeStore(), id = "cardio_treadmill"
+        let day = s.addDay(); s.addExercise(id, to: day)
+        s.setOverride(id, dayID: day, cardioMinutes: 25)
+        XCTAssertEqual(s.day(day).estimatedMinutes, 25)
+        s.begin(dayID: day); s.startSet(); clock.advance(35); s.pauseWorkout()
+        clock.advance(120); s.resumeWorkout(); clock.advance(25)
+        let metrics = CardioMetrics(level: "4", amount: "0,12")
+        XCTAssertFalse(metrics.valid(for: .stairs))
+        XCTAssertTrue(metrics.valid(for: .treadmill))
+        s.updateLog(id, 0) { $0.cardio = metrics; $0.weight = "80"; $0.reps = "12" }
+        s.stopSet(); let record = try XCTUnwrap(s.finish())
+        XCTAssertEqual(record.logs[id]?.first?.duration, 60)
+        XCTAssertTrue(record.prs.isEmpty); XCTAssertEqual(record.tonnage, 0)
+        let backup = try ClubData.exportBackup(from: s.state)
+        let state = try ClubData.importBackup(backup, baseLibrary: testLibrary)
+        XCTAssertEqual(state.history.last?.logs[id]?.first?.cardio, metrics)
+        XCTAssertEqual(state.plan?.days.last?.items.first?.cardioMinutes, 25)
+        var plan = s.plan; plan.days[0].items[0].cardioMinutes = 0
+        XCTAssertThrowsError(try ClubData.validate(plan: plan, library: testLibrary))
+    }
+
+    func testCardioLibraryAndMixedDay() throws {
+        let expected = ["cardio_stepper", "cardio_bike", "cardio_treadmill", "cardio_elliptical", "cardio_rower", "cardio_stairs"]
+        XCTAssertEqual(testLibrary.exercises.filter { $0.group == "Кардио" }.map(\.id).sorted(), expected.sorted())
+        let s = makeStore()
+        let day = s.addDay()
+        s.addExercise("cardio_stepper", to: day)
+        s.addExercise("a1w", to: day)
+        s.addExercise("cardio_bike", to: day)
+        XCTAssertEqual(s.day(day).exercises.map(\.id), ["cardio_stepper", "a1w", "cardio_bike"])
+        guard s.day(day).exercises.first?.id == "cardio_stepper" else { return }
+        s.begin(dayID: day); s.startSet(); clock.advance(90); s.stopSet()
+        XCTAssertEqual(s.log("cardio_stepper", 0).reps, "")
+        XCTAssertEqual(s.log("cardio_stepper", 0).duration, 90)
+        XCTAssertEqual(s.currentExerciseID, "a1w")
+        s.startSet(); clock.advance(20)
+        s.updateLog("a1w", 0) { $0.weight = "60"; $0.reps = "5" }; s.stopSet()
+        s.startSet(SetRef(exerciseID: "cardio_bike", index: 0)); clock.advance(180); s.stopSet()
+        let record = try XCTUnwrap(s.finish())
+        XCTAssertEqual(record.tonnage, 300)
+        XCTAssertNil(TrendSession(record).sets["cardio_stepper"])
     }
 
     func testAtlasIntegrity() {

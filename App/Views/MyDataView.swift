@@ -546,7 +546,7 @@ private struct CustomExerciseEditor: View {
                 Section("Упражнение") {
                     TextField("Название", text: $name)
                     Picker("Группа", selection: $group) {
-                        ForEach(library.groups, id: \.self) { Text($0).tag($0) }
+                        ForEach(library.groups.filter { $0 != "Кардио" }, id: \.self) { Text($0).tag($0) }
                     }
                     Picker("Снаряд", selection: $equip) {
                         ForEach(library.equip, id: \.self) { Text($0).tag($0) }

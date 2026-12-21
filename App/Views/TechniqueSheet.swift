@@ -40,7 +40,7 @@ struct TechniqueSheet: View {
                 VStack(spacing: 0) {
                     kv("Тренажёр", exercise.equipment)
                     Divider().overlay(theme.line)
-                    kv("Подходы", "\(exercise.sets) × \(exercise.reps) · отдых \(Fmt.clock(Double(exercise.rest)))")
+                    kv(exercise.isCardio ? "Цель" : "Подходы", exercise.isCardio ? exercise.prescription : "\(exercise.sets) × \(exercise.reps) · отдых \(Fmt.clock(Double(exercise.rest)))")
                 }
 
                 SectionTitle("Техника")
@@ -69,7 +69,7 @@ struct TechniqueSheet: View {
                         .background(theme.rest.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
 
-                Text("Иллюстрации: Everkinetic, CC BY-SA 3.0 (Wikimedia Commons)")
+                Text(exercise.isCardio ? "Кардио · Анимация движения" : "Иллюстрации: Everkinetic, CC BY-SA 3.0 (Wikimedia Commons)")
                     .font(.system(size: 11))
                     .foregroundStyle(theme.mut)
                     .padding(.top, 6)
@@ -112,12 +112,20 @@ struct SummaryView: View {
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                     StatTile(value: Fmt.long(record.duration), label: "длительность")
-                    StatTile(value: "\(record.doneSets) / \(record.plannedSets)", label: "подходов")
-                    StatTile(value: Fmt.tonnageFull(record.tonnage), label: "тоннаж")
+                    StatTile(value: "\(record.doneSets) / \(record.plannedSets)", label: record.hasCardio ? "этапов" : "подходов")
+                    if record.hasCardio && record.tonnage == 0 {
+                        StatTile(value: Fmt.long(record.cardioDuration), label: "кардио")
+                    } else {
+                        StatTile(value: Fmt.tonnageFull(record.tonnage), label: "тоннаж")
+                    }
                     StatTile(value: Fmt.long(record.restTotal), label: "отдых")
                 }
                 .padding(.top, 10)
 
+                if record.hasCardio && record.tonnage > 0 {
+                    Label("Кардио · " + Fmt.long(record.cardioDuration), systemImage: "timer")
+                        .font(.subheadline.bold()).foregroundStyle(theme.acc)
+                }
                 HealthCard(record: store.record(record.id) ?? record)
 
                 if !record.prs.isEmpty {

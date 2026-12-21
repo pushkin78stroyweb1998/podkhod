@@ -168,7 +168,7 @@ struct SettingsView: View {
                     }
                     .card(radius: 16)
 
-                    Text("Подход \(appVersion) · иллюстрации упражнений: Everkinetic, CC BY-SA 3.0 (Wikimedia Commons)")
+                    Text("Подход \(appVersion) · иллюстрации силовых упражнений: Everkinetic, CC BY-SA 3.0 (Wikimedia Commons)")
                         .font(.system(size: 12))
                         .foregroundStyle(theme.mut)
                         .padding(.horizontal, 4)

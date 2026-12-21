@@ -296,9 +296,11 @@ final class WorkoutStore {
     }
 
     /// Меняет подходы/повторы/отдых упражнения в дне (по умолчанию — в текущей тренировке или во всех днях).
-    func setOverride(_ exerciseID: String, dayID: String? = nil, sets: Int? = nil, reps: String? = nil, rest: Int? = nil) {
+    func setOverride(_ exerciseID: String, dayID: String? = nil, sets: Int? = nil, reps: String? = nil, rest: Int? = nil, cardioMinutes: Int? = nil) {
+        let minutes = CardioKind(rawValue: exerciseID) == nil ? nil : cardioMinutes.map { min(180, max(1, $0)) }
         if let a = active, dayID == nil || dayID == a.dayID,
            var items = a.localItems, let index = items.firstIndex(where: { $0.exerciseID == exerciseID }) {
+            if let minutes { items[index].cardioMinutes = minutes }
             if let rest { items[index].rest = max(15,min(600,rest)) }
             if let reps { items[index].reps = reps }
             if let sets { items[index].sets = max(1,min(10,sets)) }
@@ -308,6 +310,7 @@ final class WorkoutStore {
         editPlan { p in
             for di in p.days.indices where target == nil || p.days[di].id == target {
                 for ii in p.days[di].items.indices where p.days[di].items[ii].exerciseID == exerciseID {
+                    if let minutes { p.days[di].items[ii].cardioMinutes = minutes }
                     if let sets { p.days[di].items[ii].sets = max(1, min(10, sets)) }
                     if let reps { p.days[di].items[ii].reps = reps }
                     if let rest { p.days[di].items[ii].rest = max(15, min(600, rest)) }
@@ -362,6 +365,10 @@ final class WorkoutStore {
             while arr.count <= index { arr.append(SetLog()) }
             let prior = arr[index].reps
             change(&arr[index])
+            if let kind = CardioKind(rawValue: exerciseID) {
+                guard arr[index].cardio?.valid(for: kind) != false else { return }
+                arr[index].weight = ""; arr[index].reps = ""; arr[index].repsSuggested = nil
+            } else { arr[index].cardio = nil }
             if arr[index].reps != prior { arr[index].repsSuggested = false }
             s.logs[exerciseID] = arr
             st.active = s
@@ -490,6 +497,14 @@ final class WorkoutStore {
     func lastTimeHint(_ exerciseID: String) -> String? {
         guard let rec = state.history.last(where: { ($0.logs[exerciseID]?.contains { $0.done }) ?? false }),
               let arr = rec.logs[exerciseID]?.filter(\.done), !arr.isEmpty else { return nil }
+        if let kind = CardioKind(rawValue: exerciseID) {
+            return arr.map { row in
+                let seconds = Int(row.duration ?? 0)
+                let time = String(format: "%d:%02d", seconds / 60, seconds % 60)
+                let metrics = row.cardio?.description(for: kind) ?? ""
+                return metrics.isEmpty ? time : time + " · " + metrics
+            }.joined(separator: " / ")
+        }
         let weights = Set(arr.map(\.weight))
         if weights.count == 1, let w = arr.first?.weight, !w.isEmpty {
             return "\(w) кг × " + arr.map { $0.reps.isEmpty ? "—" : $0.reps }.joined(separator: " · ")
@@ -564,7 +579,7 @@ final class WorkoutStore {
         s.phase = .working(since: now())
         restEndedAt = nil
         mutate { $0.active = s }
-        prefillWeight(target)
+        if !dayEx.isCardio { prefillWeight(target) }
         effects.feedback(.start)
         syncActivity(); controlsChanged?()
     }
@@ -589,7 +604,9 @@ final class WorkoutStore {
         while arr.count <= cur.index { arr.append(SetLog()) }
         arr[cur.index].duration = max(0, now().timeIntervalSince(since))
         arr[cur.index].done = true
-        if arr[cur.index].reps.isEmpty {
+        if CardioKind(rawValue: cur.exerciseID) != nil {
+            arr[cur.index].weight = ""; arr[cur.index].reps = ""; arr[cur.index].repsSuggested = nil
+        } else if arr[cur.index].reps.isEmpty {
             arr[cur.index].repsSuggested = true
             // Подставляем ожидаемые повторы — их легко поправить в строке подхода.
             if let last = lastLog(cur.exerciseID, cur.index), !last.reps.isEmpty {
@@ -682,6 +699,7 @@ final class WorkoutStore {
 
     var nextSetText: String {
         guard let ref = currentRef, let ex = exercise(ref.exerciseID) else { return "Все подходы выполнены" }
+        if ex.isCardio { return ex.name + " · " + ex.prescription }
         var text = "Подход \(ref.index + 1) из \(ex.sets): \(ex.name.lowercasedFirst)"
         let w = log(ref.exerciseID, ref.index).weight
         let fallback = lastLog(ref.exerciseID, ref.index)
@@ -932,7 +950,7 @@ final class WorkoutStore {
         var detail = "Все подходы выполнены"
         if let ref = s.current, let ex = exercise(ref.exerciseID) {
             name = ex.name
-            detail = "Подход \(ref.index + 1) из \(ex.sets)"
+            detail = ex.isCardio ? ex.prescription : "Подход \(ref.index + 1) из \(ex.sets)"
         }
         var snap = ActivitySnapshot(dayTitle: d.title, phase: "ready", exercise: name, detail: detail,
                                     start: now(), end: nil, progress: progress)
@@ -946,7 +964,7 @@ final class WorkoutStore {
             snap.end = until
             snap.detail = "Далее: " + detail.lowercasedFirst
         case .stopped:
-            snap.detail = "Подход записан · далее " + detail.lowercasedFirst
+            snap.detail = "Записано · далее " + detail.lowercasedFirst
         case .ready:
             break
         }

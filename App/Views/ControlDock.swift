@@ -5,6 +5,11 @@ struct ControlDock: View {
     @Environment(WorkoutStore.self) private var store
     @Environment(\.theme) private var theme
 
+    private var cardioGoal: String? {
+        guard let ex = store.currentExercise, ex.isCardio else { return nil }
+        return "Кардио · цель " + ex.prescription
+    }
+
     private var big: Font { .system(size: 19, weight: .bold) }
 
     var body: some View {
@@ -12,7 +17,7 @@ struct ControlDock: View {
             switch store.phase {
             case .working(let since):
                 HStack(alignment: .center) {
-                    status(top: "Подход \(setNumber) из \(setCount) · работа", title: exerciseName)
+                    status(top: cardioGoal ?? "Подход \(setNumber) из \(setCount) · работа", title: exerciseName)
                     Spacer(minLength: 8)
                     TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
                         Text(Fmt.clock(ctx.date.timeIntervalSince(since)))
@@ -32,7 +37,7 @@ struct ControlDock: View {
             case .stopped(let target):
                 if store.currentRef == nil {
                     HStack {
-                        status(top: (store.active?.skipped ?? []).isEmpty ? "Все подходы выполнены" : "Остались пропущенные упражнения", title: "Проверь повторы и заверши")
+                        status(top: (store.active?.skipped ?? []).isEmpty ? "Всё выполнено" : "Остались пропущенные упражнения", title: "Проверь результаты и заверши")
                         Spacer()
                     }
                     Button(action: onFinish) {
@@ -41,7 +46,7 @@ struct ControlDock: View {
                     .buttonStyle(BigButtonStyle(bg: theme.acc, fg: theme.onAcc, height: 62, font: big))
                 } else {
                     HStack {
-                        status(top: "Подход записан · далее", title: "\(exerciseName) · подход \(setNumber)")
+                        status(top: "Записано · далее", title: cardioGoal == nil ? "\(exerciseName) · подход \(setNumber)" : exerciseName)
                         Spacer()
                     }
                     Button {
@@ -53,7 +58,7 @@ struct ControlDock: View {
                     Button {
                         store.startSet()
                     } label: {
-                        Text("Без отдыха — сразу следующий подход")
+                        Text(cardioGoal == nil ? "Без отдыха — сразу следующий подход" : "Без отдыха — начать кардио")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(theme.mut)
                     }
@@ -72,14 +77,14 @@ struct ControlDock: View {
                     Button {
                         store.startSet()
                     } label: {
-                        Label("Старт подхода", systemImage: "play.fill")
+                        Label(cardioGoal == nil ? "Старт подхода" : "Старт кардио", systemImage: "play.fill")
                     }
                     .buttonStyle(BigButtonStyle(bg: theme.acc, fg: theme.onAcc, height: 62, font: big))
                 }
 
             case .ready:
                 HStack(alignment: .center) {
-                    status(top: store.restJustEnded ? "Отдых окончен!" : "Далее · подход \(setNumber) из \(setCount)",
+                    status(top: store.restJustEnded ? "Отдых окончен!" : cardioGoal ?? "Далее · подход \(setNumber) из \(setCount)",
                            title: exerciseName,
                            highlight: store.restJustEnded)
                     Spacer(minLength: 8)
@@ -92,7 +97,7 @@ struct ControlDock: View {
                 Button {
                     store.startSet()
                 } label: {
-                    Label("Старт подхода", systemImage: "play.fill")
+                    Label(cardioGoal == nil ? "Старт подхода" : "Старт кардио", systemImage: "play.fill")
                 }
                 .buttonStyle(BigButtonStyle(bg: theme.acc, fg: theme.onAcc, height: 62, font: big))
             }
@@ -210,6 +215,7 @@ struct RestPanel: View {
     }
 
     private func targetText(_ ex: Exercise, _ ref: SetRef) -> String {
+        if ex.isCardio { return "Кардио · " + ex.prescription }
         var t = "Подход \(ref.index + 1) из \(ex.sets)"
         let current = store.log(ex.id, ref.index)
         let previous = store.lastLog(ex.id, ref.index)
@@ -223,7 +229,7 @@ struct RestPanel: View {
     private func setPill(_ ex: Exercise, _ i: Int, isNext: Bool) -> some View {
         let l = store.log(ex.id, i)
         if l.done {
-            Text("\(l.weight.isEmpty ? "—" : l.weight)×\(l.reps.isEmpty ? "—" : l.reps)")
+            Text(ex.isCardio ? Fmt.clock(l.duration ?? 0) : "\(l.weight.isEmpty ? "—" : l.weight)×\(l.reps.isEmpty ? "—" : l.reps)")
                 .font(.system(size: 12, weight: .bold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

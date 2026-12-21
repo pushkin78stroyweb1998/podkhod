@@ -10,7 +10,7 @@ struct TrendsView: View {
     @State private var month = Date()
 
     private var sessions: [TrendSession] { store.history.map(TrendSession.init) }
-    private var exercises: [LibraryExercise] { store.library.exercises.sorted { $0.name < $1.name } }
+    private var exercises: [LibraryExercise] { store.library.exercises.filter { !$0.isCardio }.sorted { $0.name < $1.name } }
     private var calendar: Calendar {
         var value = Calendar(identifier: .iso8601)
         value.locale = Locale(identifier: "ru_RU")

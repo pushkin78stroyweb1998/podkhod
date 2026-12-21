@@ -22,7 +22,7 @@ struct PlanEditorView: View {
                                 .foregroundStyle(theme.acc)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(d.title).font(.system(size: 16, weight: .semibold))
-                                Text("\(d.exercises.count) упр. · \(d.totalSets) подх. · \(d.subtitle)")
+                                Text("\(d.exercises.count) упр. · \(d.totalSets) \(d.hasCardio ? "этап." : "подх.") · \(d.subtitle)")
                                     .font(.system(size: 13))
                                     .foregroundStyle(theme.mut)
                                     .lineLimit(1)
@@ -140,7 +140,7 @@ struct DayEditorView: View {
             } header: {
                 Text("Упражнения · \(day.exercises.count)")
             } footer: {
-                Text("Нажми на упражнение, чтобы изменить подходы, повторы и отдых. Удаление — свайпом влево, порядок — «Изменить».")
+                Text("Нажми на упражнение, чтобы изменить время кардио или параметры силовых подходов. Удаление — свайпом влево, порядок — «Изменить».")
                     .foregroundStyle(theme.mut)
             }
         }
@@ -178,7 +178,7 @@ struct DayEditorView: View {
                     NumBadge(text: ex.badge, active: false)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(ex.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.fg)
-                        Text("\(ex.sets) × \(ex.reps) · отдых \(Fmt.clock(Double(ex.rest)))")
+                        Text(ex.isCardio ? ex.prescription : "\(ex.sets) × \(ex.reps) · отдых \(Fmt.clock(Double(ex.rest)))")
                             .font(.system(size: 13)).foregroundStyle(theme.mut)
                     }
                     Spacer(minLength: 4)
@@ -190,23 +190,31 @@ struct DayEditorView: View {
             .buttonStyle(.plain)
 
             if expandedID == ex.id {
-                Stepper(value: Binding(get: { ex.sets }, set: { store.setOverride(ex.id, dayID: dayID, sets: $0) }), in: 1...10) {
-                    Text("Подходы: \(ex.sets)").font(.system(size: 15))
-                }
-                Stepper(value: Binding(get: { ex.rest }, set: { store.setOverride(ex.id, dayID: dayID, rest: $0) }),
-                        in: 15...600, step: 15) {
-                    Text("Отдых: \(Fmt.clock(Double(ex.rest)))").font(.system(size: 15))
-                }
-                HStack {
-                    Text("Повторы").font(.system(size: 15))
-                    Spacer()
-                    TextField("8–12", text: Binding(get: { ex.reps }, set: { store.setOverride(ex.id, dayID: dayID, reps: $0) }))
-                        .multilineTextAlignment(.trailing)
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(width: 110)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(theme.s2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                if ex.isCardio {
+                    Stepper(value: Binding(get: { ex.targetMinutes }, set: {
+                        store.setOverride(ex.id, dayID: dayID, cardioMinutes: $0)
+                    }), in: 1...180) {
+                        Text("Цель: \(ex.targetMinutes) мин").monospacedDigit()
+                    }
+                } else {
+                    Stepper(value: Binding(get: { ex.sets }, set: { store.setOverride(ex.id, dayID: dayID, sets: $0) }), in: 1...10) {
+                        Text("Подходы: \(ex.sets)").font(.system(size: 15))
+                    }
+                    Stepper(value: Binding(get: { ex.rest }, set: { store.setOverride(ex.id, dayID: dayID, rest: $0) }),
+                            in: 15...600, step: 15) {
+                        Text("Отдых: \(Fmt.clock(Double(ex.rest)))").font(.system(size: 15))
+                    }
+                    HStack {
+                        Text("Повторы").font(.system(size: 15))
+                        Spacer()
+                        TextField("8–12", text: Binding(get: { ex.reps }, set: { store.setOverride(ex.id, dayID: dayID, reps: $0) }))
+                            .multilineTextAlignment(.trailing)
+                            .font(.system(size: 15, weight: .semibold))
+                            .frame(width: 110)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(theme.s2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
                 }
                 Button {
                     techExercise = ex
@@ -240,7 +248,7 @@ struct LibraryView: View {
         return lib.exercises
             .filter { group == nil || $0.group == group }
             .filter { equip == nil || $0.equip == equip }
-            .filter { q.isEmpty || $0.name.lowercased().contains(q) || $0.muscles.lowercased().contains(q) }
+            .filter { $0.matches(q) }
             .sorted {
                 let a = lib.groups.firstIndex(of: $0.group) ?? 99, b = lib.groups.firstIndex(of: $1.group) ?? 99
                 return a != b ? a < b : $0.name < $1.name
@@ -282,7 +290,7 @@ struct LibraryView: View {
                 ForEach(list) { e in
                     row(e)
                 }
-                Text("Иллюстрации: Everkinetic, CC BY-SA 3.0 (Wikimedia Commons)")
+                Text("Силовые упражнения: иллюстрации Everkinetic, CC BY-SA 3.0 (Wikimedia Commons)")
                     .font(.system(size: 11)).foregroundStyle(theme.mut).padding(.top, 8)
             }
             .padding(.horizontal, 16)
@@ -333,7 +341,7 @@ struct LibraryView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(e.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.fg)
                             .multilineTextAlignment(.leading)
-                        Text("\(e.group) · \(e.equip) · \(e.sets) × \(e.reps)")
+                        Text("\(e.group) · \(e.equip) · \(Exercise(e).prescription)")
                             .font(.system(size: 12)).foregroundStyle(theme.mut)
                     }
                     Spacer(minLength: 4)

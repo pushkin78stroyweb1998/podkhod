@@ -51,7 +51,7 @@ struct TrendSession: Identifiable, Hashable {
             dayID: record.dayID,
             date: record.date,
             duration: record.duration,
-            sets: record.logs.mapValues { $0.map(TrendSet.init) }
+            sets: record.logs.filter { CardioKind(rawValue: $0.key) == nil }.mapValues { $0.map(TrendSet.init) }
         )
     }
 

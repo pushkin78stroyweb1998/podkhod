@@ -72,7 +72,7 @@ struct WorkoutView: View {
             Button("Завершить") { store.finishFromControls() }
             Button("Отмена", role: .cancel) {}
         } message: {
-            Text("Выполнено подходов: \(store.doneSetsCount) из \(day.totalSets). Сохранятся только законченные подходы.")
+            Text("Выполнено этапов: \(store.doneSetsCount) из \(day.totalSets). Сохранятся только завершённые подходы и интервалы.")
         }
         .alert("Сбросить тренировку?", isPresented: $confirmDiscard) {
             Button("Сбросить", role: .destructive) {
@@ -81,7 +81,7 @@ struct WorkoutView: View {
             }
             Button("Отмена", role: .cancel) {}
         } message: {
-            Text("Все отмеченные подходы этой тренировки будут удалены.")
+            Text("Все результаты этой тренировки будут удалены.")
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -209,7 +209,7 @@ struct ExerciseCard: View {
                         .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(theme.fg)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("\(exercise.shortEquipment) · \(exercise.sets) × \(exercise.reps)")
+                    Text("\(exercise.isCardio ? "Кардио" : exercise.shortEquipment) · \(exercise.prescription)")
                         .font(.system(size: 13))
                         .foregroundStyle(theme.mut)
                         .lineLimit(1)
@@ -228,11 +228,15 @@ struct ExerciseCard: View {
             }
 
             SessionTools(exercise: exercise)
-            ExerciseArt(image: exercise.image)
+            ExerciseArt(image: exercise.image, height: exercise.isCardio ? 154 : 104)
 
             VStack(spacing: 2) {
                 ForEach(0..<exercise.sets, id: \.self) { i in
-                    SetRow(exercise: exercise, index: i)
+                    if let kind = exercise.cardio {
+                        CardioRow(kind: kind, index: i)
+                    } else {
+                        SetRow(exercise: exercise, index: i)
+                    }
                 }
             }
 
@@ -243,25 +247,27 @@ struct ExerciseCard: View {
                     .padding(.horizontal, 4)
             }
 
-            HStack(spacing: 8) {
-                Text("Отдых между подходами")
-                    .font(.system(size: 13))
-                    .foregroundStyle(theme.mut)
-                Spacer()
-                stepButton("minus") { store.adjustRestTarget(exercise.id, -15) }
-                Text(Fmt.clock(Double(exercise.rest)))
-                    .font(.system(size: 15, weight: .semibold))
-                    .monospacedDigit()
-                    .frame(minWidth: 44)
-                stepButton("plus") { store.adjustRestTarget(exercise.id, 15) }
+            if !exercise.isCardio {
+                HStack(spacing: 8) {
+                    Text("Отдых между подходами")
+                        .font(.system(size: 13))
+                        .foregroundStyle(theme.mut)
+                    Spacer()
+                    stepButton("minus") { store.adjustRestTarget(exercise.id, -15) }
+                    Text(Fmt.clock(Double(exercise.rest)))
+                        .font(.system(size: 15, weight: .semibold))
+                        .monospacedDigit()
+                        .frame(minWidth: 44)
+                    stepButton("plus") { store.adjustRestTarget(exercise.id, 15) }
+                }
+                .padding(.horizontal, 4)
             }
-            .padding(.horizontal, 4)
 
             if !isCurrent, store.canStartSet, let i = store.firstUndoneIndex(exercise.id) {
                 Button {
                     store.startSet(SetRef(exerciseID: exercise.id, index: i))
                 } label: {
-                    Label("Начать это упражнение · подход \(i + 1)", systemImage: "play.fill")
+                    Label(exercise.isCardio ? "Начать кардио" : "Начать это упражнение · подход \(i + 1)", systemImage: "play.fill")
                 }
                 .buttonStyle(BigButtonStyle(bg: theme.s2, fg: theme.fg, height: 46, font: .system(size: 15, weight: .semibold)))
             }
@@ -363,7 +369,7 @@ struct ExerciseRow: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(complete ? theme.mut : theme.fg)
                     .lineLimit(1)
-                Text("\(exercise.sets) × \(exercise.reps) · отдых \(Fmt.clock(Double(exercise.rest)))")
+                Text(exercise.isCardio ? exercise.prescription : "\(exercise.sets) × \(exercise.reps) · отдых \(Fmt.clock(Double(exercise.rest)))")
                     .font(.system(size: 13))
                     .foregroundStyle(theme.mut)
             }

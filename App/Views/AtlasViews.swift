@@ -132,7 +132,7 @@ struct MuscleLegend: View {
 struct ExercisesTab: View {
     @Environment(WorkoutStore.self) private var store
     @Environment(\.theme) private var theme
-    @State private var mode = DemoSeed.screen == "atlas" || DemoSeed.screen == "muscle" ? 0 : 1
+    @State private var mode = DemoSeed.screen == "cardio" ? 2 : (["atlas", "muscle"].contains(DemoSeed.screen ?? "") ? 0 : 1)
     @State private var path: [ExercisesRoute] = DemoSeed.exercisesPath
 
     var body: some View {
@@ -145,7 +145,8 @@ struct ExercisesTab: View {
                         .padding(.top, 30)
                     Picker("", selection: $mode) {
                         Text("Карта мышц").tag(0)
-                        Text("Все упражнения").tag(1)
+                        Text("Каталог").tag(1)
+                        Text("Кардио").tag(2)
                     }
                     .pickerStyle(.segmented)
                 }
@@ -154,6 +155,16 @@ struct ExercisesTab: View {
 
                 if mode == 0 {
                     AtlasView()
+                } else if mode == 2 {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 8) {
+                            Text("Выбери тренажёр и добавь его в программу. Длительность можно изменить в плане дня.")
+                                .font(.subheadline).foregroundStyle(theme.mut).padding(.vertical, 8)
+                            ForEach(store.library.exercises.filter { $0.isCardio }) { item in
+                                LibraryExerciseRow(exercise: item)
+                            }
+                        }.padding(.horizontal, 18).padding(.bottom, 24)
+                    }
                 } else {
                     ExerciseCatalog()
                 }
@@ -370,7 +381,7 @@ struct ExerciseCatalog: View {
         let items = lib.exercises
             .filter { group == nil || $0.group == group }
             .filter { equip == nil || $0.equip == equip }
-            .filter { q.isEmpty || $0.name.lowercased().contains(q) || $0.muscles.lowercased().contains(q) }
+            .filter { $0.matches(q) }
             .sorted {
                 let a = lib.groups.firstIndex(of: $0.group) ?? 99, b = lib.groups.firstIndex(of: $1.group) ?? 99
                 return a != b ? a < b : $0.name < $1.name
@@ -474,7 +485,7 @@ struct ExerciseDetailView: View {
                     VStack(spacing: 0) {
                         kv("Тренажёр", ex.equipment)
                         Rectangle().fill(theme.line).frame(height: 1)
-                        kv("Рекомендация", "\(ex.sets) × \(ex.reps) · отдых \(Fmt.clock(Double(ex.rest)))")
+                        kv("Рекомендация", ex.isCardio ? ex.prescription : "\(ex.sets) × \(ex.reps) · отдых \(Fmt.clock(Double(ex.rest)))")
                     }
                     .padding(.horizontal, 14)
                     .card(radius: 16)
@@ -494,6 +505,13 @@ struct ExerciseDetailView: View {
                         Text("Ещё не выполнялось. Результаты появятся после первой тренировки с этим упражнением.")
                             .font(.system(size: 14)).foregroundStyle(theme.mut)
                             .padding(14).frame(maxWidth: .infinity, alignment: .leading).card(radius: 16)
+                    } else if ex.isCardio {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Тренировок: \(stats.sessions)").font(.headline)
+                            if let hint = store.lastTimeHint(ex.id) {
+                                Text("Последний раз: " + hint).font(.subheadline).foregroundStyle(theme.mut)
+                            }
+                        }.padding(14).frame(maxWidth: .infinity, alignment: .leading).card(radius: 16)
                     } else {
                         HStack(spacing: 8) {
                             StatTile(value: stats.bestWeight.map { Fmt.weight($0) + " кг" } ?? "—", label: "лучший вес")
@@ -536,7 +554,7 @@ struct ExerciseDetailView: View {
                         }
                     }
 
-                    Text("Иллюстрации: Everkinetic, CC BY-SA 3.0 (Wikimedia Commons)")
+                    Text(ex.isCardio ? "Кардио · Анимация движения" : "Иллюстрации: Everkinetic, CC BY-SA 3.0 (Wikimedia Commons)")
                         .font(.system(size: 11)).foregroundStyle(theme.mut).padding(.top, 6)
                 }
                 .padding(.horizontal, 18)

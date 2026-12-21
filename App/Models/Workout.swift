@@ -6,6 +6,7 @@ struct SetLog: Codable, Hashable {
     var duration: TimeInterval?
     var done: Bool = false
     var repsSuggested: Bool?
+    var cardio: CardioMetrics?
 
     var weightValue: Double? {
         guard let value = Double(weight.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)),
@@ -117,10 +118,18 @@ struct WorkoutRecord: Codable, Identifiable, Hashable {
     var actualEnd: Date?
     var end: Date { actualEnd ?? date.addingTimeInterval(duration) }
 
+    var hasCardio: Bool { logs.contains { CardioKind(rawValue: $0.key) != nil && $0.value.contains(where: \.done) } }
+    var cardioDuration: TimeInterval {
+        logs.reduce(0.0) { total, pair in
+            guard CardioKind(rawValue: pair.key) != nil else { return total }
+            return total + pair.value.filter(\.done).compactMap(\.duration).reduce(0, +)
+        }
+    }
+
     var doneSets: Int { logs.values.reduce(0) { $0 + $1.filter(\.done).count } }
 
     var tonnage: Double {
-        logs.values.reduce(0) { acc, sets in acc + sets.filter(\.done).reduce(0) { $0 + $1.volume } }
+        logs.filter { CardioKind(rawValue: $0.key) == nil }.values.reduce(0) { acc, sets in acc + sets.filter(\.done).reduce(0) { $0 + $1.volume } }
     }
 }
 

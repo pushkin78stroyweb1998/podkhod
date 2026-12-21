@@ -236,8 +236,12 @@ struct ExerciseArt: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            ArtImage(name: "\(image)_1")
-            if !image.hasPrefix("photo:") { ArtImage(name: "\(image)_2") }
+            if CardioKind(rawValue: image) != nil {
+                CardioArt(name: image, size: height)
+            } else {
+                ArtImage(name: "\(image)_1")
+                if !image.hasPrefix("photo:") { ArtImage(name: "\(image)_2") }
+            }
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)

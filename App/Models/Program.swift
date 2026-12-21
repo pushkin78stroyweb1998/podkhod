@@ -49,6 +49,7 @@ struct ExerciseLibrary: Codable {
 
 struct PlanItem: Codable, Hashable, Identifiable {
     var block: String?
+    var cardioMinutes: Int?
     var exerciseID: String
     var sets: Int
     var reps: String
@@ -58,6 +59,7 @@ struct PlanItem: Codable, Hashable, Identifiable {
 
     init(exerciseID: String, sets: Int, reps: String, rest: Int) {
         self.exerciseID = exerciseID
+        cardioMinutes = CardioKind(rawValue: exerciseID) == nil ? nil : 10
         self.sets = sets
         self.reps = reps
         self.rest = rest
@@ -101,6 +103,7 @@ struct Plan: Codable, Hashable {
 
 struct Exercise: Codable, Identifiable, Hashable {
     let id: String
+    var cardioMinutes: Int?
     /// Номер в тренировке: «А1», «Б3». Для упражнений вне программы — пусто.
     var code: String
     let name: String
@@ -119,6 +122,7 @@ struct Exercise: Codable, Identifiable, Hashable {
 
     init(_ lib: LibraryExercise, item: PlanItem? = nil, code: String = "") {
         id = lib.id
+        cardioMinutes = item?.cardioMinutes
         self.code = code
         name = lib.name
         group = lib.group
@@ -164,12 +168,16 @@ struct TrainingDay: Codable, Identifiable, Hashable {
     var subtitle: String
     var exercises: [Exercise]
 
+    var hasCardio: Bool { exercises.contains(where: \.isCardio) }
     var totalSets: Int { exercises.reduce(0) { $0 + $1.sets } }
 
     /// Оценка длительности: ~40 с на подход + отдых + 5 мин разминки.
     var estimatedMinutes: Int {
-        let seconds = exercises.reduce(0) { $0 + $1.sets * (40 + $1.rest) }
-        return seconds / 60 + 5
+        let seconds = exercises.reduce(0) { total, ex in
+            if ex.isCardio { return total + ex.sets * ex.targetMinutes * 60 }
+            return total + ex.sets * (40 + ex.rest)
+        }
+        return seconds / 60 + (exercises.contains { !$0.isCardio } ? 5 : 0)
     }
 }
 

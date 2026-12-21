@@ -8,7 +8,7 @@ enum DemoSeed {
 
     static var initialTab: Int {
         switch screen {
-        case "atlas", "muscle", "exercise": return 1
+        case "atlas", "muscle", "exercise", "cardio", "cardiodetail": return 1
         case "trends": return 4
         case "history": return 2
         case "data", "wrist", "settings", "plan", "library", "healthsetup": return 3
@@ -33,12 +33,13 @@ enum DemoSeed {
         switch screen {
         case "muscle": return [.muscle("lats")]
         case "exercise": return [.exercise("a1w")]
+        case "cardiodetail": return [.exercise("cardio_bike")]
         default: return []
         }
     }
 
     static var opensWorkout: Bool {
-        ["pause", "work", "rest", "tech", "summary"].contains(screen ?? "")
+        ["pause", "work", "cardiowork", "rest", "tech", "summary"].contains(screen ?? "")
     }
 
     static func storeIfRequested() -> WorkoutStore? {
@@ -90,6 +91,17 @@ enum DemoSeed {
         store.mutate { $0.history = [hA, hB] }
 
         guard opensWorkout else { return }
+        if screen == "cardiowork" {
+            store.addExercise("cardio_stepper", to: "A")
+            store.begin(dayID: "A")
+            store.startSet(SetRef(exerciseID: "cardio_stepper", index: 0))
+            store.updateLog("cardio_stepper", 0) { $0.cardio = CardioMetrics(level: "4", amount: "183") }
+            store.mutate { st in
+                st.active?.startedAt = now.addingTimeInterval(-215)
+                st.active?.phase = .working(since: now.addingTimeInterval(-215))
+            }
+            return
+        }
         store.begin(dayID: "A")
         store.mutate { st in
             guard var s = st.active else { return }

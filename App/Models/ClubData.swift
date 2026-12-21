@@ -320,6 +320,13 @@ enum ClubData {
               Set(state.measurements.map(\.id)).count == state.measurements.count,
               Set(state.history.map(\.id)).count == state.history.count else { throw ValidationError.invalidProgram }
         for record in state.history {
+            for (id, rows) in record.logs {
+                if let kind = CardioKind(rawValue: id) {
+                    guard rows.allSatisfy({ $0.weight.isEmpty && $0.reps.isEmpty && $0.cardio?.valid(for: kind) != false }) else {
+                        throw ValidationError.invalidProgram
+                    }
+                } else if rows.contains(where: { $0.cardio != nil }) { throw ValidationError.invalidProgram }
+            }
             let health = record.health
             let metrics = [health?.avgHeartRate, health?.minHeartRate, health?.maxHeartRate, health?.activeCalories, health?.watchDuration]
             guard (0...31536000).contains(record.duration), (0...31536000).contains(record.restTotal),
@@ -346,6 +353,9 @@ enum ClubData {
             guard !title.isEmpty, title.count <= 80, day.items.count <= 100 else { throw ValidationError.invalidProgram }
             guard Set(day.items.map(\.exerciseID)).count == day.items.count else { throw ValidationError.duplicateExerciseInDay }
             for item in day.items {
+                if let minutes = item.cardioMinutes, CardioKind(rawValue: item.exerciseID) == nil || !(1...180).contains(minutes) {
+                    throw ValidationError.invalidExerciseParameters
+                }
                 guard (1...10).contains(item.sets), !item.reps.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                       item.reps.count <= 40, (15...600).contains(item.rest), (item.block?.count ?? 0) <= 40 else {
                     throw ValidationError.invalidExerciseParameters

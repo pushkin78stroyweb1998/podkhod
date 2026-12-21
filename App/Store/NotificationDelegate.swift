@@ -56,14 +56,14 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
             let delay: TimeInterval = quick ? 1 : 5
             do {
                 switch screen {
-                case .working: title = "Идёт подход"
-                case .stopped: title = "Подход записан"
-                case .ready: title = "Следующий подход"
+                case .working: title = store.currentExercise?.isCardio == true ? "Идёт кардио" : "Идёт подход"
+                case .stopped: title = "Результат записан"
+                case .ready: title = store.currentExercise?.isCardio == true ? "Далее — кардио" : "Следующий подход"
                 case .paused: title = "Тренировка на паузе"
-                case .complete: title = "Можно завершить тренировку"; body = "Записано подходов: \(store.doneSetsCount)"
+                case .complete: title = "Можно завершить тренировку"; body = "Выполнено этапов: \(store.doneSetsCount)"
                 case .confirm:
                     title = "Завершить тренировку?"
-                    body = "Сохранятся только законченные подходы: \(store.doneSetsCount)."
+                    body = "Сохранятся только завершённые этапы: \(store.doneSetsCount)."
                 case .test: return
                 case .rest:
                     guard case .resting(_, let end) = current.phase else { return }

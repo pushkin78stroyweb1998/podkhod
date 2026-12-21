@@ -10,6 +10,7 @@ RAW_OUT = "/root/.hermes/cache/scratch/gym/lib_out"   # обрезанные к�
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import library_src as L
 import muscles_src as M
+from cardio_cards import CARDS
 
 legacy = json.load(open(os.path.join(ROOT, "tools", "program_v1.json"), encoding="utf-8"))
 
@@ -45,16 +46,19 @@ for e in L.E:
     for k in (1, 2):
         src = os.path.join(RAW_OUT, f"{e['id']}_{k if e['id'] not in L.SWAP else 3 - k}.jpg")
         dst = os.path.join(RES, f"{e['id']}_{k}.jpg")
-        shutil.copyfile(src, dst)
+        if os.path.isfile(src) or not os.path.isfile(dst):
+            shutil.copyfile(src, dst)
 
 for e in library:
     prim, sec = M.EX_MUSCLES[e["id"]]
     e["primary"], e["secondary"] = prim, sec
 
+library.extend(CARDS)
+groups = [*L.GROUPS, "Кардио"]
 ids = [e["id"] for e in library]
 assert len(ids) == len(set(ids)), "дубли id"
 for e in library:
-    assert e["group"] in L.GROUPS and e["equip"] in L.EQUIP, e["id"]
+    assert e["group"] in groups and e["equip"] in L.EQUIP, e["id"]
     keys = {m[0] for m in M.MUSCLES}
     assert e["primary"] and set(e["primary"] + e["secondary"]) <= keys, e["id"]
     for k in (1, 2):
@@ -62,7 +66,7 @@ for e in library:
         assert os.path.exists(p), p
         Image.open(p).verify()
 
-out = dict(groups=L.GROUPS, equip=L.EQUIP, legacyIDs=L.LEGACY_IDS, exercises=library)
+out = dict(groups=groups, equip=L.EQUIP, legacyIDs=L.LEGACY_IDS, exercises=library)
 json.dump(out, open(os.path.join(RES, "library.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 body = json.load(open(os.path.join(ROOT, "tools", "body_src.json")))
 shapes = {side: [dict(key=M.BODY_KEYS.get(it["muscle"]), polys=it["polys"]) for it in items] for side, items in body.items()}

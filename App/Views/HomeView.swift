@@ -108,7 +108,7 @@ struct HomeView: View {
             }
             HStack(spacing: 8) {
                 metaChip("\(d.exercises.count) " + Fmt.plural(d.exercises.count, "упражнение", "упражнения", "упражнений"))
-                metaChip("\(d.totalSets) " + Fmt.plural(d.totalSets, "подход", "подхода", "подходов"))
+                metaChip("\(d.totalSets) " + (d.hasCardio ? Fmt.plural(d.totalSets, "этап", "этапа", "этапов") : Fmt.plural(d.totalSets, "подход", "подхода", "подходов")))
                 metaChip("≈ \(d.estimatedMinutes) мин")
             }
             Button {

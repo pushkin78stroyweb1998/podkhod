@@ -72,7 +72,7 @@ struct SessionTools: View {
                 let size = store.currentItems.filter { $0.block == key }.count
                 if size > 1 { Text(size == 2 ? "Суперсет" : "Круг · \(size)").foregroundStyle(theme.rest) }
             }
-            Button { store.extraSet(exercise.id) } label: { Label("Подход", systemImage: "plus.circle") }
+            Button { store.extraSet(exercise.id) } label: { Label(exercise.isCardio ? "Интервал" : "Подход", systemImage: "plus.circle") }
                 .disabled(exercise.sets >= 30)
             Spacer()
             if !store.isWorking && !store.isResting && store.doneCount(exercise.id) == 0 {
@@ -85,7 +85,7 @@ struct SessionTools: View {
                         Section {
                             ForEach(store.library.exercises.filter { item in
                                 !store.currentItems.contains { $0.exerciseID == item.id } &&
-                                (search.isEmpty || item.name.localizedCaseInsensitiveContains(search))
+                                (item.matches(search))
                             }) { item in
                                 Button {
                                     store.swapExercise(exercise.id, with: item.id); picker = false
