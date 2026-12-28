@@ -132,17 +132,13 @@ struct HomeView: View {
         let detail = "\(sets) \(unit)"
         let time = "≈ \(day.estimatedMinutes) мин"
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 0) {
-                Text(first)
-                dividerDot
-                Text(detail)
-                dividerDot
-                Text(time)
-            }
-            Text("\(first) · \(detail) · \(time)")
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: "\(first)   •   \(detail)   •   \(time)")
+                .fixedSize(horizontal: true, vertical: false)
+            Text(verbatim: "\(first) · \(detail) · \(time)")
+                .minimumScaleFactor(0.82)
+                .allowsTightening(true)
         }
+        .lineLimit(1)
         .font(.system(size: 13, weight: .medium))
         .foregroundStyle(theme.fg.opacity(0.84))
         .padding(.horizontal, 16)
@@ -152,10 +148,6 @@ struct HomeView: View {
         .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
     }
 
-    private var dividerDot: some View {
-        Circle().fill(theme.mut.opacity(0.7)).frame(width: 3, height: 3)
-            .padding(.horizontal, 8).frame(maxWidth: .infinity)
-    }
 
     private func metric(_ label: String, _ value: String, icon: String?) -> some View {
         HStack(spacing: 11) {
