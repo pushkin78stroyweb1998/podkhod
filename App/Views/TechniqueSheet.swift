@@ -38,7 +38,7 @@ struct TechniqueSheet: View {
                 }
 
                 VStack(spacing: 0) {
-                    kv("Тренажёр", exercise.equipment)
+                    kv("Инвентарь", exercise.equipment)
                     Divider().overlay(theme.line)
                     kv(exercise.isCardio ? "Цель" : "Подходы", exercise.isCardio ? exercise.prescription : "\(exercise.sets) × \(exercise.reps) · отдых \(Fmt.clock(Double(exercise.rest)))")
                 }

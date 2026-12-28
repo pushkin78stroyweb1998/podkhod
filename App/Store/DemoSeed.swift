@@ -6,9 +6,18 @@ import Foundation
 enum DemoSeed {
     static var screen: String? { UserDefaults.standard.string(forKey: "demoScreen") }
 
+    static func exerciseMode(for screen: String?) -> Int {
+        switch screen {
+        case "bodyweight", "squat", "abs", "pushup": return 3
+        case "cardio": return 2
+        case "atlas", "muscle": return 0
+        default: return 1
+        }
+    }
+
     static var initialTab: Int {
         switch screen {
-        case "atlas", "muscle", "exercise", "cardio", "cardiodetail": return 1
+        case "atlas", "muscle", "exercise", "cardio", "cardiodetail", "bodyweight", "squat", "abs", "pushup": return 1
         case "trends": return 4
         case "history": return 2
         case "data", "wrist", "settings", "plan", "library", "healthsetup": return 3
@@ -34,6 +43,9 @@ enum DemoSeed {
         case "muscle": return [.muscle("lats")]
         case "exercise": return [.exercise("a1w")]
         case "cardiodetail": return [.exercise("cardio_bike")]
+        case "squat": return [.exercise("bw_squat")]
+        case "abs": return [.exercise("bw_reverse")]
+        case "pushup": return [.exercise("bw_close")]
         default: return []
         }
     }

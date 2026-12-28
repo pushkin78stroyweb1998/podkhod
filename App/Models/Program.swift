@@ -29,6 +29,11 @@ struct ExerciseLibrary: Codable {
     let legacyIDs: [String: String]
     let exercises: [LibraryExercise]
 
+    var bodyweightItems: [LibraryExercise] {
+        let items = exercises.filter { $0.equip == "Свой вес" && !$0.isCardio }
+        return items.filter { $0.id.hasPrefix("bw_") } + items.filter { !$0.id.hasPrefix("bw_") }
+    }
+
     func get(_ id: String) -> LibraryExercise? { exercises.first { $0.id == id } }
 
     static func load(from data: Data) throws -> ExerciseLibrary {

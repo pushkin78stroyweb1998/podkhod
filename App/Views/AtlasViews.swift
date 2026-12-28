@@ -132,7 +132,7 @@ struct MuscleLegend: View {
 struct ExercisesTab: View {
     @Environment(WorkoutStore.self) private var store
     @Environment(\.theme) private var theme
-    @State private var mode = DemoSeed.screen == "cardio" ? 2 : (["atlas", "muscle"].contains(DemoSeed.screen ?? "") ? 0 : 1)
+    @State private var mode = DemoSeed.exerciseMode(for: DemoSeed.screen)
     @State private var path: [ExercisesRoute] = DemoSeed.exercisesPath
 
     var body: some View {
@@ -144,8 +144,9 @@ struct ExercisesTab: View {
                         .tracking(-0.8)
                         .padding(.top, 30)
                     Picker("", selection: $mode) {
-                        Text("Карта мышц").tag(0)
+                        Text("Мышцы").tag(0)
                         Text("Каталог").tag(1)
+                        Text("Свой вес").tag(3)
                         Text("Кардио").tag(2)
                     }
                     .pickerStyle(.segmented)
@@ -155,6 +156,16 @@ struct ExercisesTab: View {
 
                 if mode == 0 {
                     AtlasView()
+                } else if mode == 3 {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 8) {
+                            Text("Без дополнительного веса записывай только повторы. Для некоторых упражнений понадобится опора или турник.")
+                                .font(.subheadline).foregroundStyle(theme.mut).padding(.vertical, 8)
+                            ForEach(store.library.bodyweightItems) { item in
+                                LibraryExerciseRow(exercise: item)
+                            }
+                        }.padding(.horizontal, 18).padding(.bottom, 24)
+                    }
                 } else if mode == 2 {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 8) {
@@ -473,6 +484,9 @@ struct ExerciseDetailView: View {
                     }
 
                     ExerciseArt(image: ex.image, height: 190)
+                    if ex.id.hasPrefix("bw_") {
+                        Text(ex.note).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    }
 
                     SectionTitle("Какие мышцы работают")
                     BodyPair(primary: ex.primary, secondary: ex.secondary)
@@ -483,7 +497,7 @@ struct ExerciseDetailView: View {
                     }
 
                     VStack(spacing: 0) {
-                        kv("Тренажёр", ex.equipment)
+                        kv("Инвентарь", ex.equipment)
                         Rectangle().fill(theme.line).frame(height: 1)
                         kv("Рекомендация", ex.isCardio ? ex.prescription : "\(ex.sets) × \(ex.reps) · отдых \(Fmt.clock(Double(ex.rest)))")
                     }
@@ -492,7 +506,7 @@ struct ExerciseDetailView: View {
 
                     SectionTitle("Техника")
                     TechniqueSteps(technique: ex.technique)
-                    if !ex.note.isEmpty {
+                    if !ex.note.isEmpty && !ex.id.hasPrefix("bw_") {
                         Text(ex.note)
                             .font(.system(size: 13))
                             .padding(12)

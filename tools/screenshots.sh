@@ -21,11 +21,11 @@ for warm in home work; do
 done
 
 for theme in graphite light neon sand ocean; do
-  for screen in cardio cardiodetail cardiowork work pause wrist trends data plan; do
+  for screen in bodyweight squat abs pushup cardio work; do
     xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null || true
     xcrun simctl launch "$SIM" "$BUNDLE" -demoScreen "$screen" -themeID "$theme" >/dev/null
     # Экраны с переходами (полноэкранная тренировка, шторка, вложенная навигация) — ждём дольше.
-    case "$screen" in cardiodetail|cardiowork|work|rest|tech|summary|plan|library|muscle|exercise|healthsetup|pause|wrist|data) sleep 6 ;; *) sleep 4 ;; esac
+    case "$screen" in squat|abs|pushup|cardiodetail|cardiowork|work|rest|tech|summary|plan|library|muscle|exercise|healthsetup|pause|wrist|data) sleep 6 ;; *) sleep 4 ;; esac
     xcrun simctl io "$SIM" screenshot --type=png "$OUT/${theme}_${screen}.png" >/dev/null
     echo "shot ${theme}_${screen}"
   done

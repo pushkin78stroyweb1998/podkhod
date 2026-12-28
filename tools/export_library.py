@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import library_src as L
 import muscles_src as M
 from cardio_cards import CARDS
+from bodyweight_cards import CARDS as BODYWEIGHT
 
 legacy = json.load(open(os.path.join(ROOT, "tools", "program_v1.json"), encoding="utf-8"))
 
@@ -54,6 +55,7 @@ for e in library:
     e["primary"], e["secondary"] = prim, sec
 
 library.extend(CARDS)
+library.extend(BODYWEIGHT)
 groups = [*L.GROUPS, "Кардио"]
 ids = [e["id"] for e in library]
 assert len(ids) == len(set(ids)), "дубли id"

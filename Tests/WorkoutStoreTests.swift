@@ -48,6 +48,47 @@ final class WorkoutStoreTests: XCTestCase {
         }
     }
 
+    func testDemoExerciseMode() {
+        for screen in ["bodyweight", "squat", "abs", "pushup"] {
+            XCTAssertEqual(DemoSeed.exerciseMode(for: screen), 3, screen)
+        }
+        XCTAssertEqual(DemoSeed.exerciseMode(for: "cardio"), 2)
+        for screen in ["atlas", "muscle"] {
+            XCTAssertEqual(DemoSeed.exerciseMode(for: screen), 0, screen)
+        }
+        for screen in [nil, "exercise", "cardiodetail"] {
+            XCTAssertEqual(DemoSeed.exerciseMode(for: screen), 1, screen ?? "nil")
+        }
+    }
+
+    func testBodyweightCardsAndReps() throws {
+        let cards = testLibrary.bodyweightItems
+        XCTAssertTrue(cards.allSatisfy { $0.equip == "Свой вес" && !$0.isCardio })
+        let fresh = cards.filter { $0.id.hasPrefix("bw_") }
+        XCTAssertGreaterThanOrEqual(fresh.count, 10)
+        for id in ["c_pushup", "a7", "bw_squat", "bw_reverse", "bw_close"] {
+            XCTAssertTrue(cards.contains { $0.id == id }, id)
+        }
+        for item in fresh {
+            XCTAssertFalse(item.isCardio)
+            XCTAssertFalse(item.note.isEmpty)
+            XCTAssertGreaterThanOrEqual(item.technique.count, 5)
+            XCTAssertTrue(item.technique.last?.hasPrefix("Частые ошибки:") == true)
+        }
+        let s = makeStore(), id = "bw_squat"
+        let day = s.addDay()
+        s.addExercise(id, to: day)
+        XCTAssertEqual(try XCTUnwrap(s.day(day).exercises.first).id, id)
+        s.begin(dayID: day); s.startSet(); clock.advance(24)
+        s.updateLog(id, 0) { $0.reps = "12" }; s.stopSet()
+        let record = try XCTUnwrap(s.finish())
+        XCTAssertEqual(record.logs[id]?.first?.reps, "12")
+        XCTAssertEqual(record.tonnage, 0)
+        let data = try ClubData.exportProgram(plan: s.plan, custom: [], includePhotos: false)
+        let imported = try ClubData.importProgram(data, into: s.state, baseLibrary: testLibrary)
+        XCTAssertEqual(imported.plan?.days.last?.items.first?.exerciseID, id)
+    }
+
     func testLibraryIntegrity() {
         let lib = testLibrary
         XCTAssertGreaterThanOrEqual(lib.exercises.count, 60)
