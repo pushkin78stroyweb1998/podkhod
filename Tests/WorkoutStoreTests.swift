@@ -34,6 +34,23 @@ final class WorkoutStoreTests: XCTestCase {
         return WorkoutStore(library: testLibrary, plan: testPlan, fileURL: file, effects: fx, health: health, now: { c.now })
     }
 
+    func testFloatingWorkoutAction() {
+        let store = makeStore()
+        let day = store.program.days[1]
+        XCTAssertEqual(store.homeAction, .start(store.suggestedDayID))
+        XCTAssertEqual(store.homeAction.label, "Начать тренировку")
+        store.begin(dayID: day.id)
+        store.startSet()
+        clock.advance(15)
+        store.stopSet()
+        store.pauseWorkout()
+        XCTAssertEqual(store.homeAction, .resume(day.id, completed: 1, total: day.totalSets))
+        XCTAssertTrue(store.homeAction.label.hasPrefix("Продолжить · 1/"))
+        store.discardActive()
+        XCTAssertEqual(store.homeAction, .start(store.suggestedDayID))
+        XCTAssertFalse(HomeWorkoutAction.empty(day.id).enabled)
+    }
+
     func testBundledProgramAndArt() {
         let p = Program.build(testPlan, library: testLibrary)
         XCTAssertEqual(p.days.count, 2)

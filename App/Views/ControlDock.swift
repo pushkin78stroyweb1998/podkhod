@@ -27,6 +27,7 @@ struct ControlDock: View {
                             .foregroundStyle(theme.acc)
                     }
                 }
+                .padding(.horizontal, 8)
                 Button {
                     store.stopSet()
                 } label: {
@@ -70,14 +71,15 @@ struct ControlDock: View {
                     Button {
                         store.skipRest()
                     } label: {
-                        Text("Пропустить")
+                        Text("Пропустить").lineLimit(1).minimumScaleFactor(0.75)
                     }
                     .buttonStyle(BigButtonStyle(bg: theme.s2, fg: theme.fg, height: 62))
-                    .frame(maxWidth: 140)
+                    .frame(maxWidth: 120)
                     Button {
                         store.startSet()
                     } label: {
                         Label(cardioGoal == nil ? "Старт подхода" : "Старт кардио", systemImage: "play.fill")
+                            .lineLimit(1).minimumScaleFactor(0.65)
                     }
                     .buttonStyle(BigButtonStyle(bg: theme.acc, fg: theme.onAcc, height: 62, font: big))
                 }
@@ -94,6 +96,7 @@ struct ControlDock: View {
                         .monospacedDigit()
                         .foregroundStyle(theme.mut.opacity(0.45))
                 }
+                .padding(.horizontal, 8)
                 Button {
                     store.startSet()
                 } label: {
@@ -102,17 +105,14 @@ struct ControlDock: View {
                 .buttonStyle(BigButtonStyle(bg: theme.acc, fg: theme.onAcc, height: 62, font: big))
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 8)
-        .background {
-            UnevenRoundedRectangle(topLeadingRadius: 26, bottomLeadingRadius: 0, bottomTrailingRadius: 0,
-                                   topTrailingRadius: 26, style: .continuous)
-                .fill(store.restJustEnded ? theme.rest.opacity(0.22) : theme.s1)
-                .shadow(color: .black.opacity(theme.isDark ? 0.4 : 0.08), radius: 16, y: -4)
-                .ignoresSafeArea(edges: .bottom)
-                .animation(.easeInOut(duration: 0.3), value: store.restJustEnded)
-        }
+        .padding(12)
+        .background(LinearGradient(colors: [theme.s2.opacity(0.55), theme.s1], startPoint: .top, endPoint: .bottom),
+                    in: RoundedRectangle(cornerRadius: 35, style: .continuous))
+        .card(radius: 35, border: store.restJustEnded ? theme.rest : theme.line)
+        .shadow(color: Color.black.opacity(theme.isDark ? 0.32 : 0.10), radius: 12, y: -3)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .animation(.easeInOut(duration: 0.3), value: store.restJustEnded)
     }
 
     private var setNumber: Int { (store.currentRef?.index ?? 0) + 1 }
@@ -127,7 +127,7 @@ struct ControlDock: View {
             Text(title)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(theme.fg)
-                .lineLimit(1)
+                .lineLimit(2)
         }
     }
 }
@@ -234,14 +234,14 @@ struct RestPanel: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, minHeight: 34)
-                .background(theme.acc.opacity(0.16), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(theme.acc.opacity(0.16), in: Capsule())
                 .foregroundStyle(theme.acc)
         } else {
             Text("\(i + 1)")
                 .font(.system(size: 12, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: 34)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    Capsule()
                         .strokeBorder(isNext ? theme.rest : theme.line, style: StrokeStyle(lineWidth: 2, dash: isNext ? [5, 3] : []))
                 )
                 .foregroundStyle(isNext ? theme.rest : theme.mut)

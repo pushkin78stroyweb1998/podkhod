@@ -36,7 +36,7 @@ struct CardioRow: View {
             Text(title).font(.caption).foregroundStyle(theme.mut)
             TextField("—", text: binding)
                 .keyboardType(steps ? .numberPad : .decimalPad).monospacedDigit()
-                .padding(10).background(theme.s2, in: RoundedRectangle(cornerRadius: 10))
+                .padding(10).background(theme.s2, in: Capsule())
                 .accessibilityLabel(Text(title))
         }.frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -78,8 +78,8 @@ struct TrendsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(theme.s1, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(theme.line, lineWidth: 1))
+            .background(theme.s1, in: Capsule())
+            .overlay(Capsule().stroke(theme.line, lineWidth: 1))
         }
     }
 

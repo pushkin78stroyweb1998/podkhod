@@ -121,7 +121,7 @@ struct MuscleLegend: View {
 
     private func dot(_ c: Color, _ t: String) -> some View {
         HStack(spacing: 5) {
-            RoundedRectangle(cornerRadius: 3).fill(c).frame(width: 12, height: 12)
+            Circle().fill(c).frame(width: 12, height: 12)
             Text(t)
         }
     }
@@ -279,7 +279,7 @@ struct AtlasView: View {
                         }
                     }
                 }
-                .card(radius: 16)
+                .card(radius: 23)
 
                 Text("Схема тела: react-body-highlighter (MIT)")
                     .font(.system(size: 11)).foregroundStyle(theme.mut)
@@ -345,7 +345,7 @@ struct MuscleDetailView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(radius: 16)
+        .card(radius: 23)
     }
 }
 
@@ -371,8 +371,8 @@ struct LibraryExerciseRow: View {
                 }
                 Image(systemName: "chevron.right").foregroundStyle(theme.mut).font(.system(size: 13, weight: .semibold))
             }
-            .padding(10)
-            .card(radius: 16)
+            .padding(10).padding(.trailing, 8)
+            .card(radius: 34)
         }
         .buttonStyle(.plain)
     }
@@ -411,7 +411,7 @@ struct ExerciseCatalog: View {
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 42)
-                .background(theme.s2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(theme.s2, in: Capsule())
 
                 FilterChips(values: ["Все"] + lib.groups, selected: group ?? "Все") { group = $0 == "Все" ? nil : $0 }
                 FilterChips(values: ["Любой снаряд"] + lib.equip, selected: equip ?? "Любой снаряд") {
@@ -502,7 +502,7 @@ struct ExerciseDetailView: View {
                         kv("Рекомендация", ex.isCardio ? ex.prescription : "\(ex.sets) × \(ex.reps) · отдых \(Fmt.clock(Double(ex.rest)))")
                     }
                     .padding(.horizontal, 14)
-                    .card(radius: 16)
+                    .card(radius: 23)
 
                     SectionTitle("Техника")
                     TechniqueSteps(technique: ex.technique)
@@ -518,14 +518,14 @@ struct ExerciseDetailView: View {
                     if stats.sessions == 0 {
                         Text("Ещё не выполнялось. Результаты появятся после первой тренировки с этим упражнением.")
                             .font(.system(size: 14)).foregroundStyle(theme.mut)
-                            .padding(14).frame(maxWidth: .infinity, alignment: .leading).card(radius: 16)
+                            .padding(14).frame(maxWidth: .infinity, alignment: .leading).card(radius: 23)
                     } else if ex.isCardio {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Тренировок: \(stats.sessions)").font(.headline)
                             if let hint = store.lastTimeHint(ex.id) {
                                 Text("Последний раз: " + hint).font(.subheadline).foregroundStyle(theme.mut)
                             }
-                        }.padding(14).frame(maxWidth: .infinity, alignment: .leading).card(radius: 16)
+                        }.padding(14).frame(maxWidth: .infinity, alignment: .leading).card(radius: 23)
                     } else {
                         HStack(spacing: 8) {
                             StatTile(value: stats.bestWeight.map { Fmt.weight($0) + " кг" } ?? "—", label: "лучший вес")
@@ -559,7 +559,7 @@ struct ExerciseDetailView: View {
                                 Label("Добавить в тренировку", systemImage: "plus")
                                     .font(.system(size: 17, weight: .bold))
                                     .frame(maxWidth: .infinity, minHeight: 52)
-                                    .background(theme.acc, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .background(theme.acc, in: Capsule())
                                     .foregroundStyle(theme.onAcc)
                             }
                         }
@@ -667,7 +667,7 @@ struct TechniqueSteps: View {
                         .font(.system(size: 12, weight: .heavy))
                         .foregroundStyle(theme.acc)
                         .frame(width: 22, height: 22)
-                        .background(theme.s2, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .background(theme.s2, in: Capsule())
                     Text(step).font(.system(size: 15)).fixedSize(horizontal: false, vertical: true)
                 }
             }

@@ -280,8 +280,8 @@ struct ExerciseCard: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: .bold))
-                .frame(width: 34, height: 30)
-                .background(theme.s2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .frame(width: 36, height: 36)
+                .background(theme.s2, in: Circle())
                 .foregroundStyle(theme.fg)
         }
         .buttonStyle(.plain)
@@ -308,10 +308,10 @@ struct SetRow: View {
                 .foregroundStyle(theme.mut)
                 .frame(width: 38, alignment: .trailing)
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 7)
         .padding(.vertical, 4)
         .background(isCur ? theme.acc.opacity(0.12) : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    in: Capsule())
     }
 
     @ViewBuilder
@@ -348,9 +348,9 @@ struct SetRow: View {
                 .frame(minWidth: 28)
             Text(unit).font(.system(size: 12)).foregroundStyle(theme.mut)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 7)
-        .background(theme.s2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
+        .background(theme.s2, in: Capsule())
     }
 }
 

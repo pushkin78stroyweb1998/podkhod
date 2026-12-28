@@ -46,7 +46,7 @@ workflows:
           grep -q healthkit build/entitlements.txt
           (cd build/ipa && zip -qry ../Podkhod-unsigned.ipa Payload)
           ls -la build/Podkhod-unsigned.ipa
-      - name: Screenshots (5 themes x 6 screens)
+      - name: Screenshots (5 themes x 9 screens)
         script: |
           bash tools/screenshots.sh
           (cd build && zip -qr shots.zip shots)

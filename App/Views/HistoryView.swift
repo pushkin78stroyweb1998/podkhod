@@ -64,7 +64,7 @@ struct HistoryRow: View {
             Text(store.letter(of: record))
                 .font(.system(size: 20, weight: .heavy))
                 .frame(width: 44, height: 44)
-                .background(theme.s2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(theme.s2, in: Circle())
                 .foregroundStyle(theme.acc)
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(store.title(of: record)) · \(Fmt.date(record.date, "EE, d MMMM"))")
@@ -83,7 +83,8 @@ struct HistoryRow: View {
             Image(systemName: "chevron.right").foregroundStyle(theme.mut)
         }
         .padding(14)
-        .card()
+        .padding(.trailing, 6)
+        .card(radius: 38)
         .contentShape(Rectangle())
     }
 }

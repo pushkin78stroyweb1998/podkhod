@@ -54,10 +54,10 @@ struct SettingsView: View {
                                 withAnimation(.easeInOut(duration: 0.3)) { themeID = t.id }
                             } label: {
                                 VStack(spacing: 6) {
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    Capsule()
                                         .fill(t.bg)
                                         .overlay(
-                                            RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(t.line, lineWidth: 1)
+                                            Capsule().strokeBorder(t.line, lineWidth: 1)
                                         )
                                         .overlay(alignment: .bottom) {
                                             HStack(spacing: 4) {
@@ -68,7 +68,7 @@ struct SettingsView: View {
                                         }
                                         .frame(height: 58)
                                         .overlay(
-                                            RoundedRectangle(cornerRadius: 19, style: .continuous)
+                                            Capsule()
                                                 .strokeBorder(themeID == t.id ? theme.acc : Color.clear, lineWidth: 3)
                                                 .padding(-4)
                                         )
@@ -85,44 +85,35 @@ struct SettingsView: View {
                     .padding(.top, 4)
 
                     SectionTitle("Управление и данные")
-                    VStack(spacing: 0) {
+                    VStack(spacing: 8) {
                         NavigationLink(value: SettingsRoute.wrist) {
                             navRow("Уведомления на часах", detail: nil)
                         }.buttonStyle(.plain)
-                        divider
                         NavigationLink(value: SettingsRoute.myData) {
                             navRow("Мои данные и обмен", detail: nil)
                         }.buttonStyle(.plain)
-                    }.card(radius: 16)
+                    }
                     SectionTitle("Таймер")
-                    VStack(spacing: 0) {
+                    VStack(spacing: 8) {
                         toggleRow("Звук", $soundOn)
-                        divider
                         toggleRow("Вибрация", $hapticsOn)
-                        divider
                         toggleRow("Сигналы 3-2-1 в конце отдыха", $ticksOn)
-                        divider
                         toggleRow("Не гасить экран на тренировке", $keepAwake)
-                        divider
                         toggleRow("Отдых сразу после «Стоп»", $autoRest)
-                        divider
                         toggleRow("Таймер на экране блокировки", $liveActivityOn)
                     }
-                    .card(radius: 16)
 
                     SectionTitle("Программа")
-                    VStack(spacing: 0) {
+                    VStack(spacing: 8) {
                         NavigationLink(value: SettingsRoute.plan) {
                             navRow("Мои тренировки", detail: "\(store.program.days.count) " + Fmt.plural(store.program.days.count, "день", "дня", "дней"))
                         }
                         .buttonStyle(.plain)
-                        divider
                         NavigationLink(value: SettingsRoute.library(pickFor: nil)) {
                             navRow("Библиотека упражнений", detail: "\(store.library.exercises.count)")
                         }
                         .buttonStyle(.plain)
                     }
-                    .card(radius: 16)
 
                     SectionTitle("Apple Watch и Здоровье")
                     VStack(alignment: .leading, spacing: 0) {
@@ -157,7 +148,7 @@ struct SettingsView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(14)
                     }
-                    .card(radius: 16)
+                    .card(radius: 24)
 
                     SectionTitle("Данные")
                     VStack(spacing: 0) {
@@ -166,7 +157,6 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    .card(radius: 16)
 
                     Text("Подход \(appVersion) · иллюстрации силовых упражнений: Everkinetic, CC BY-SA 3.0 (Wikimedia Commons)")
                         .font(.system(size: 12))
@@ -228,6 +218,7 @@ struct SettingsView: View {
         .tint(theme.acc)
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
+        .pillSurface(theme)
     }
 
     private func navRow(_ title: String, detail: String?, color: Color? = nil) -> some View {
@@ -237,8 +228,8 @@ struct SettingsView: View {
             if let detail { Text(detail).font(.system(size: 14)).foregroundStyle(theme.mut) }
             if color == nil { Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.mut) }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 13)
-        .contentShape(Rectangle())
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .pillSurface(theme)
     }
 }

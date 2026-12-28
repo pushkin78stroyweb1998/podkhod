@@ -51,7 +51,7 @@ struct TechniqueSheet: View {
                                 .font(.system(size: 12, weight: .heavy))
                                 .foregroundStyle(theme.acc)
                                 .frame(width: 22, height: 22)
-                                .background(theme.s2, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                .background(theme.s2, in: Capsule())
                             Text(step)
                                 .font(.system(size: 15))
                                 .foregroundStyle(theme.fg)
@@ -135,7 +135,7 @@ struct SummaryView: View {
                             Image(systemName: "arrow.up")
                                 .font(.system(size: 15, weight: .heavy))
                                 .frame(width: 34, height: 34)
-                                .background(theme.acc.opacity(0.16), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                                .background(theme.acc.opacity(0.16), in: Circle())
                                 .foregroundStyle(theme.acc)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(pr.name).font(.system(size: 15, weight: .semibold))

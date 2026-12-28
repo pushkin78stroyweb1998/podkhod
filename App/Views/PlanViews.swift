@@ -18,7 +18,7 @@ struct PlanEditorView: View {
                             Text(d.letter)
                                 .font(.system(size: 18, weight: .heavy))
                                 .frame(width: 40, height: 40)
-                                .background(theme.s2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .background(theme.s2, in: Circle())
                                 .foregroundStyle(theme.acc)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(d.title).font(.system(size: 16, weight: .semibold))
@@ -213,7 +213,7 @@ struct DayEditorView: View {
                             .frame(width: 110)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .background(theme.s2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .background(theme.s2, in: Capsule())
                     }
                 }
                 Button {
@@ -271,7 +271,7 @@ struct LibraryView: View {
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 42)
-                .background(theme.s2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(theme.s2, in: Capsule())
 
                 chips(["Все"] + store.library.groups, selected: group ?? "Все") { group = $0 == "Все" ? nil : $0 }
                 chips(["Любой снаряд"] + store.library.equip, selected: equip ?? "Любой снаряд") { equip = $0 == "Любой снаряд" ? nil : $0 }

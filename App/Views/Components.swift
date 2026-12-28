@@ -64,8 +64,13 @@ struct BigButtonStyle: ButtonStyle {
         configuration.label
             .font(font)
             .foregroundStyle(fg)
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .minimumScaleFactor(0.78)
+            .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: height)
-            .background(bg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(bg, in: Capsule())
+            .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.85 : 1)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 1), value: configuration.isPressed)
@@ -89,7 +94,13 @@ struct CardBackground: ViewModifier {
 }
 
 extension View {
-    func card(radius: CGFloat = 20, border: Color? = nil, lineWidth: CGFloat = 1) -> some View {
+    func pillSurface(_ theme: AppTheme) -> some View {
+        background(theme.s1, in: Capsule())
+            .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+            .contentShape(Capsule())
+    }
+
+    func card(radius: CGFloat = 26, border: Color? = nil, lineWidth: CGFloat = 1) -> some View {
         modifier(CardBackground(radius: radius, border: border, lineWidth: lineWidth))
     }
 }
@@ -104,7 +115,7 @@ struct NumBadge: View {
             .font(.system(size: 13, weight: .heavy))
             .padding(.horizontal, 7)
             .padding(.vertical, 4)
-            .background(active ? theme.acc : theme.s2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .background(active ? theme.acc : theme.s2, in: Capsule())
             .foregroundStyle(active ? theme.onAcc : theme.mut)
     }
 }
@@ -144,7 +155,7 @@ struct StatTile: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .card(radius: 16)
+        .card(radius: 23)
     }
 }
 
@@ -246,7 +257,7 @@ struct ExerciseArt: View {
         .frame(maxWidth: .infinity)
         .frame(height: height)
         .padding(6)
-        .background(theme.s2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(theme.s2, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .compositingGroup()
     }
 }
@@ -259,7 +270,7 @@ struct ArtThumb: View {
         ArtImage(name: "\(image)_1")
             .padding(4)
             .frame(width: 64, height: 48)
-            .background(theme.s2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(theme.s2, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .compositingGroup()
     }
 }

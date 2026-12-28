@@ -70,7 +70,7 @@ struct HealthCard: View {
                             Label("Забрать", systemImage: "heart.text.square")
                                 .font(.system(size: 15, weight: .bold))
                                 .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(theme.acc, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                .background(theme.acc, in: Capsule())
                                 .foregroundStyle(theme.onAcc)
                         }
                         .buttonStyle(.plain)
@@ -79,7 +79,7 @@ struct HealthCard: View {
                         Label("Ввести вручную", systemImage: "square.and.pencil")
                             .font(.system(size: 15, weight: .semibold))
                             .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(theme.s2, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                            .background(theme.s2, in: Capsule())
                             .foregroundStyle(theme.fg)
                     }
                     .buttonStyle(.plain)
@@ -247,7 +247,7 @@ struct ShortcutSetupView: View {
                     Label("Открыть «Команды»", systemImage: "square.stack.3d.up.fill")
                         .font(.system(size: 15, weight: .semibold))
                         .frame(maxWidth: .infinity, minHeight: 46)
-                        .background(theme.s2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(theme.s2, in: Capsule())
                         .foregroundStyle(theme.fg)
                 }
                 .buttonStyle(.plain)
@@ -260,7 +260,7 @@ struct ShortcutSetupView: View {
                                 .font(.system(size: 12, weight: .heavy))
                                 .foregroundStyle(theme.acc)
                                 .frame(width: 24, height: 22)
-                                .background(theme.s2, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                .background(theme.s2, in: Capsule())
                             Text(steps[i]).font(.system(size: 15)).fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -284,7 +284,7 @@ struct ShortcutSetupView: View {
                     Label("Проверить команду", systemImage: "play.fill")
                         .font(.system(size: 17, weight: .bold))
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(theme.acc, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .background(theme.acc, in: Capsule())
                         .foregroundStyle(theme.onAcc)
                 }
                 .buttonStyle(.plain)
