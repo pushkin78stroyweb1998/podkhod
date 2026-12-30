@@ -56,3 +56,33 @@ workflows:
       - build/test.log
       - build/device.log
       - build/entitlements.txt
+  ios-package:
+    name: Manual device package after simulator tests
+    instance_type: mac_mini_m2
+    max_build_duration: 3
+    environment:
+      xcode: latest
+    scripts:
+      - name: Package tested revision
+        script: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          mkdir -p build/ipa/Payload
+          xcodebuild build -project Podkhod.xcodeproj -scheme Podkhod -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tee build/device.log | grep -E 'error:|\*\* BUILD'
+          grep -q 'BUILD SUCCEEDED' build/device.log
+          cp -R build/device/Build/Products/Release-iphoneos/Podkhod.app build/ipa/Payload/
+          APP=build/ipa/Payload/Podkhod.app
+          codesign --force --sign - "$APP/PlugIns/PodkhodWidgets.appex"
+          codesign --force --sign - --entitlements App/Podkhod.entitlements "$APP"
+          codesign -d --entitlements - "$APP" 2>&1 | tee build/entitlements.txt
+          grep -q healthkit build/entitlements.txt
+          (cd build/ipa && zip -qry ../Podkhod-unsigned.ipa Payload)
+          shasum -a 256 build/Podkhod-unsigned.ipa
+    artifacts:
+      - build/Podkhod-unsigned.ipa
+      - build/device.log
+      - build/entitlements.txt
