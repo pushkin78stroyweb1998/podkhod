@@ -289,6 +289,9 @@ struct ExerciseCard: View {
 }
 
 struct SetRow: View {
+    @AppStorage("styleID") private var styleID = "volt"
+    private var layout: WorkoutStyle { WorkoutStyle(rawValue: styleID) ?? .volt }
+
     let exercise: Exercise
     let index: Int
     @Environment(WorkoutStore.self) private var store
@@ -298,6 +301,21 @@ struct SetRow: View {
         let log = store.log(exercise.id, index)
         let isCur = store.isCurrent(exercise.id, index)
         let last = store.lastLog(exercise.id, index)
+        if layout == .journal {
+            let records = store.history.last { $0.logs[exercise.id]?.contains(where: \.done) == true }
+            let old = WorkoutStyle.previous(records?.logs[exercise.id] ?? [], index)
+            let prior = old.map { ($0.weight.isEmpty ? "" : $0.weight + " кг × ") + ($0.reps.nonEmpty ?? "—") + " повт." } ?? "—"
+            Text("№ \(index + 1) · Прошлый раз: " + prior)
+                .font(.caption).foregroundStyle(theme.mut).padding(.top, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        if layout == .focus && isCur && !log.done {
+            Text("Подход \(index + 1) из \(exercise.sets)").font(.caption.bold()).foregroundStyle(theme.mut)
+            HStack(spacing: 8) {
+                largeField("Вес, кг", binding(\.weight), hint: last?.weight.nonEmpty ?? "—", delta: 2.5)
+                largeField("Повторы", binding(\.reps), hint: last?.reps.nonEmpty ?? exercise.repsUpper, delta: 1)
+            }.padding(.vertical, 6)
+        } else {
         HStack(spacing: 6) {
             marker(done: log.done, current: isCur)
             field(binding(\.weight), placeholder: last?.weight.nonEmpty ?? "—", unit: "кг", keyboard: .decimalPad)
@@ -312,6 +330,25 @@ struct SetRow: View {
         .padding(.vertical, 4)
         .background(isCur ? theme.acc.opacity(0.12) : Color.clear,
                     in: Capsule())
+        }
+    }
+
+    private func largeField(_ label: String, _ text: Binding<String>, hint: String, delta: Double) -> some View {
+        VStack(spacing: 6) {
+            Text(label).font(.subheadline).foregroundStyle(theme.mut)
+            TextField(hint, text: text).font(.system(size: 33, weight: .bold)).multilineTextAlignment(.center)
+                .keyboardType(delta == 1 ? .numberPad : .decimalPad).accessibilityLabel(label)
+            HStack(spacing: 6) {
+                ForEach([-1, 1], id: \.self) { sign in
+                    Button {
+                        text.wrappedValue = WorkoutStyle.step(text.wrappedValue.isEmpty ? hint : text.wrappedValue, delta: Double(sign) * delta)
+                    } label: {
+                        Image(systemName: sign < 0 ? "minus" : "plus").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(theme.acc).background(theme.s1, in: Capsule())
+                    }.buttonStyle(.plain).accessibilityLabel((sign < 0 ? "Уменьшить: " : "Увеличить: ") + label)
+                }
+            }
+        }.padding(9).background(theme.s2, in: RoundedRectangle(cornerRadius: 23))
     }
 
     @ViewBuilder

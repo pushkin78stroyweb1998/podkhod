@@ -133,6 +133,9 @@ struct ControlDock: View {
 }
 
 struct RestPanel: View {
+    @AppStorage("styleID") private var styleID = "volt"
+    private var layout: WorkoutStyle { WorkoutStyle(rawValue: styleID) ?? .volt }
+
     var onTech: (Exercise) -> Void
     @Environment(WorkoutStore.self) private var store
     @Environment(\.theme) private var theme
@@ -145,7 +148,7 @@ struct RestPanel: View {
                         let total = max(1, until.timeIntervalSince(since))
                         let left = max(0, until.timeIntervalSince(ctx.date))
                         ZStack {
-                            RestRing(remaining: left / total, color: theme.rest, track: theme.s2)
+                            StyleTimer(style: layout, fraction: left / total)
                             VStack(spacing: 2) {
                                 Text("ОТДЫХ")
                                     .font(.system(size: 11, weight: .bold))
@@ -175,6 +178,14 @@ struct RestPanel: View {
                     }
                 }
 
+                if layout == .journal, let active = store.active {
+                    let volume = active.logs.filter { CardioKind(rawValue: $0.key) == nil }.values.flatMap { $0 }.filter(\.done).reduce(0.0) { $0 + $1.volume }
+                    HStack {
+                        Text("Тоннаж тренировки").foregroundStyle(theme.mut)
+                        Spacer()
+                        Text(Fmt.tonnageShort(volume)).font(.headline).foregroundStyle(theme.acc)
+                    }.padding(15).card()
+                }
                 if let ex = store.currentExercise, let ref = store.currentRef {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("ДАЛЕЕ").font(.system(size: 11, weight: .bold)).tracking(1).foregroundStyle(theme.mut)

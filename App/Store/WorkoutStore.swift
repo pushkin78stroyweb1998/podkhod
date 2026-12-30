@@ -14,16 +14,66 @@ struct ActivitySnapshot: Equatable {
     var start: Date
     var end: Date?
     var progress: Double
+    var revision: UUID?
+    var screen: String = ""
+    var actions: [String] = []
+    var cardio = false
+}
+
+@MainActor
+final class RestNotificationQueue {
+    private var pending: Task<Void, Never>?
+    private let wristControls: () -> Bool
+    private let remove: (_ includeDelivered: Bool) -> Void
+    private let add: @MainActor (Date, String, String) async throws -> Void
+    var onFailure: ((Error) -> Void)?
+
+    init(wristControls: @escaping () -> Bool, remove: @escaping (Bool) -> Void,
+         add: @escaping @MainActor (Date, String, String) async throws -> Void) {
+        self.wristControls = wristControls
+        self.remove = remove
+        self.add = add
+    }
+
+    func schedule(at date: Date, title: String, body: String) {
+        guard !wristControls() else { return }
+        enqueue {
+            guard !self.wristControls() else { return }
+            self.remove(false)
+            do {
+                try await self.add(date, title, body)
+                // Wrist controls may have taken over while iOS was accepting the request.
+                if self.wristControls() { self.remove(true) }
+            } catch { self.onFailure?(error) }
+        }
+    }
+
+    func cancel() { enqueue { self.remove(true) } }
+    func flush() async { await pending?.value }
+
+    // A cancel or replacement must not race an earlier add suspended inside iOS.
+    private func enqueue(_ operation: @escaping @MainActor () async -> Void) {
+        let prior = pending
+        pending = Task { @MainActor in
+            await prior?.value
+            await operation()
+        }
+    }
 }
 
 /// Побочные эффекты: уведомления, звук, вибрация, Live Activity.
 @MainActor
 protocol WorkoutEffects: AnyObject {
+    var restNotifications: RestNotificationQueue? { get }
     func requestPermissions()
     func scheduleRestEnd(at date: Date, title: String, body: String)
     func cancelRestEnd()
     func feedback(_ kind: FeedbackKind)
     func activity(_ snapshot: ActivitySnapshot?)
+}
+
+extension WorkoutEffects {
+    var restNotifications: RestNotificationQueue? { nil }
 }
 
 /// Эффекты-заглушка: для тестов и демо-режима скриншотов.
@@ -102,6 +152,9 @@ final class WorkoutStore {
         }
         migrateLegacy()
         restEndedAt = state.active?.lastRestEnd
+        effects.restNotifications?.onFailure = { [weak self] error in
+            self?.notificationIssue = "Не удалось запланировать уведомление: \(error.localizedDescription)"
+        }
     }
 
     static func live() -> WorkoutStore {
@@ -121,7 +174,45 @@ final class WorkoutStore {
         var copy = state
         body(&copy)
         state = copy
-        persist()
+        persist(state)
+    }
+
+    // Run the entire card transition (including tick and nested mutations) on a
+    // value copy. No file, observers, notification delegate or Health provider
+    // are attached to the draft. Only the final state can become visible.
+    func commitCardCommand(_ command: (WorkoutStore) -> Bool) -> Bool {
+        let buffer = CardEffects()
+        let draft = WorkoutStore(library: baseLibrary, plan: defaultPlan, fileURL: nil, effects: buffer, now: now)
+        draft.state = state
+        draft.previousSession = previousSession
+        draft.summary = summary
+        draft.restEndedAt = restEndedAt
+        draft.lastTickSecond = lastTickSecond
+
+        let accepted = command(draft) && draft.active?.revision != active?.revision
+        // An expired rest can advance to ready even if the tap itself was stale.
+        guard accepted || (isResting && draft.phase == .ready), persist(draft.state) else { return false }
+        state = draft.state
+        previousSession = draft.previousSession
+        summary = draft.summary
+        restEndedAt = draft.restEndedAt
+        lastTickSecond = draft.lastTickSecond
+        for effect in buffer.pending { effect(effects) }
+        syncActivity()
+        if accepted { controlsChanged?() }
+        if active == nil, let id = summary?.id { scheduleHealthRefresh(id) }
+        return accepted
+    }
+
+    @MainActor private final class CardEffects: WorkoutEffects {
+        var pending: [(WorkoutEffects) -> Void] = []
+        func requestPermissions() {} // Foreground only.
+        func activity(_ snapshot: ActivitySnapshot?) {} // Publish once, after commit.
+        func scheduleRestEnd(at date: Date, title: String, body: String) {
+            pending.append { $0.scheduleRestEnd(at: date, title: title, body: body) }
+        }
+        func cancelRestEnd() { pending.append { $0.cancelRestEnd() } }
+        func feedback(_ kind: FeedbackKind) { pending.append { $0.feedback(kind) } }
     }
 
     func replaceData(_ data: PersistedState) throws {
@@ -137,13 +228,17 @@ final class WorkoutStore {
         previousSession = nil; summary = nil; state = data; storageWarning = nil
     }
 
-    private func persist() {
-        guard let fileURL, !unreadable else { return }
+    @discardableResult
+    private func persist(_ candidate: PersistedState) -> Bool {
+        guard !unreadable else { return false }
+        guard let fileURL else { return true }
         do {
-            let data = try JSONEncoder().encode(state)
+            let data = try JSONEncoder().encode(candidate)
             try data.write(to: fileURL, options: .atomic)
+            return true
         } catch {
             storageWarning = "Не удалось сохранить изменения. Проверьте свободное место."
+            return false
         }
     }
 
@@ -186,7 +281,7 @@ final class WorkoutStore {
             st.overrides = [:]
         }
         state = st
-        persist()
+        persist(state)
     }
 
     // MARK: - Program
@@ -543,7 +638,11 @@ final class WorkoutStore {
     // MARK: - Workout flow
 
     func begin(dayID: String) {
-        if let a = state.active, a.dayID == dayID { return }
+        if let a = state.active, a.dayID == dayID {
+            if a.startedAt == nil, a.current != nil { effects.requestPermissions() }
+            syncActivity()
+            return
+        }
         let d = day(dayID)
         previousSession = nil; summary = nil
         var s = Session(dayID: dayID)
@@ -552,6 +651,9 @@ final class WorkoutStore {
         if let first = d.exercises.first { s.current = SetRef(exerciseID: first.id, index: 0) }
         restEndedAt = nil
         mutate { $0.active = s }
+        // The first set may start from the lock screen; ask while the app is visible.
+        if s.current != nil { effects.requestPermissions() }
+        syncActivity()
     }
 
     var canStartSet: Bool {
@@ -573,7 +675,6 @@ final class WorkoutStore {
         }
         if s.startedAt == nil {
             s.startedAt = now()
-            effects.requestPermissions()
         }
         s.current = target
         s.phase = .working(since: now())
@@ -745,8 +846,12 @@ final class WorkoutStore {
         summary = hasAny ? record : nil
         previousSession = nil; controlsChanged?()
         effects.activity(nil)
-        if hasAny, healthKitActive {
-            let id = record.id
+        if hasAny { scheduleHealthRefresh(record.id) }
+        return hasAny ? record : nil
+    }
+
+    private func scheduleHealthRefresh(_ id: UUID) {
+        if healthKitActive {
             Task { [weak self] in
                 // Часы досылают тренировку в «Здоровье» с задержкой: пробуем сразу и ещё дважды.
                 for delay in [0, 20, 60] as [UInt64] {
@@ -757,7 +862,6 @@ final class WorkoutStore {
                 }
             }
         }
-        return hasAny ? record : nil
     }
 
     // MARK: - Apple Watch / «Здоровье»
@@ -944,7 +1048,7 @@ final class WorkoutStore {
     func resyncActivity() { syncActivity() }
 
     private func syncActivity() {
-        guard let s = state.active else { effects.activity(nil); return }
+        guard let s = state.active, s.current != nil || s.startedAt != nil else { effects.activity(nil); return }
         let d = day(s.dayID)
         var name = "Тренировка"
         var detail = "Все подходы выполнены"
@@ -969,6 +1073,12 @@ final class WorkoutStore {
             break
         }
         if isPaused { snap.phase = "paused"; snap.end = nil; snap.detail = "Тренировка на паузе" }
+        snap.screen = controlScreen.rawValue
+        snap.revision = s.revision
+        snap.actions = availableCardButtons.map(\.rawValue)
+        snap.cardio = currentExercise?.isCardio == true
+        if controlScreen == .complete { snap.detail = "Выполнено этапов: \(doneSetsCount)" }
+        if controlScreen == .confirm { snap.detail = "Сохранить выполненные этапы: \(doneSetsCount)?" }
         effects.activity(snap)
     }
 }

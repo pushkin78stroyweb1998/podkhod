@@ -81,6 +81,8 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    @MainActor func flushControls() async { await pending?.value }
+
     @MainActor func test() async -> String {
         let center = UNUserNotificationCenter.current()
         do {

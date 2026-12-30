@@ -193,3 +193,41 @@ extension WorkoutStore {
         _ = finish()
     }
 }
+
+extension RemoteScreen {
+    var cardButtons: [RemoteButton] {
+        switch self {
+        case .working: return [.stopRest, .stop, .pause]
+        case .rest: return [.start, .skipRest, .extend]
+        case .ready: return [.start, .more, .pause]
+        case .stopped: return [.rest, .start, .pause]
+        case .paused: return [.resume, .finish]
+        case .complete: return [.finish]
+        case .confirm: return [.back, .confirm]
+        case .test: return []
+        }
+    }
+}
+
+@MainActor extension WorkoutStore {
+    var availableCardButtons: [RemoteButton] {
+        guard let active else { return [] }
+        if active.startedAt == nil { return active.current == nil ? [] : [.start] }
+        return controlScreen.cardButtons
+    }
+
+    @discardableResult
+    func controlFromCard(_ key: String, revision: UUID?, screen: String) -> Bool {
+        guard storageWarning == nil, let revision, active?.revision == revision,
+              let origin = RemoteScreen(rawValue: screen), let action = RemoteButton(rawValue: key),
+              origin.cardButtons.contains(action) else { return false }
+        return commitCardCommand { draft in
+            draft.tick()
+            // Expiry keeps the same revision. A start tap at 0:00 still means start this exact next set.
+            let actual = draft.controlScreen
+            let afterExpiry = origin == .rest && actual == .ready && action == .start && draft.active?.lastRestEnd != nil
+            guard (origin == actual || afterExpiry), draft.availableCardButtons.contains(action) else { return false }
+            return draft.performRemote(action, revision: revision, screen: actual)
+        }
+    }
+}

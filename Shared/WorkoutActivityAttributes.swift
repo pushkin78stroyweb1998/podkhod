@@ -11,6 +11,12 @@ struct WorkoutActivityAttributes: ActivityAttributes {
         var start: Date
         var end: Date?
         var progress: Double
+        var revision: UUID?
+        var screen: String?
+        var actions: [String]?
+        var cardio: Bool?
+        var palette: String?
+        var day: String?
     }
 
     var dayTitle: String

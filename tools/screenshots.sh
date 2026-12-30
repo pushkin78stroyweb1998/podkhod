@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Скриншоты всех ключевых экранов во всех 5 темах (демо-режим приложения).
+# Скриншоты всех ключевых экранов во всех палитрах (демо-режим приложения).
 set -euo pipefail
 : "${SIM:?SIM udid is required}"
 APP="build/dd/Build/Products/Debug-iphonesimulator/Podkhod.app"
@@ -58,10 +58,11 @@ if CommandLine.arguments[2] == "work" {
 exit(0)
 SWIFT
 xcrun swiftc build/Frame.swift -o build/frame
-for theme in graphite light neon sand ocean; do
+for theme in graphite light neon sand ocean indigo mint; do
+  case "$theme" in light|indigo) style=focus ;; ocean|mint) style=journal ;; *) style=volt ;; esac
   for screen in home work rest bodyweight history trends settings pause squat; do
     xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null || true
-    xcrun simctl launch "$SIM" "$BUNDLE" -demoScreen "$screen" -themeID "$theme" >/dev/null
+    xcrun simctl launch "$SIM" "$BUNDLE" -demoScreen "$screen" -themeID "$theme" -styleID "$style" >/dev/null
     # Экраны с переходами (полноэкранная тренировка, шторка, вложенная навигация) — ждём дольше.
     case "$screen" in squat|abs|pushup|cardiodetail|cardiowork|work|rest|tech|summary|plan|library|muscle|exercise|healthsetup|pause|wrist|data) sleep 6 ;; *) sleep 4 ;; esac
     image="$OUT/${theme}_${screen}.png"

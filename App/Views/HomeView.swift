@@ -5,7 +5,10 @@ struct HomeView: View {
     @Environment(\.theme) private var theme
     @State private var openDayID: String?
     @State private var pendingDayID: String?
+    @AppStorage("styleID") private var styleID = "volt"
+    private var layout: WorkoutStyle { WorkoutStyle(rawValue: styleID) ?? .volt }
     @State private var demoOpened = false
+    @State private var preview: Exercise?
 
     var body: some View {
         NavigationStack {
@@ -16,14 +19,34 @@ struct HomeView: View {
                         .textCase(.uppercase)
                         .foregroundStyle(theme.mut)
                         .padding(.top, 6)
-                    Text("Тренировки")
+                    Text(layout == .focus ? "Сегодня" : layout == .journal ? "Моя неделя" : "Тренировки")
                         .font(.system(size: 34, weight: .heavy))
                         .tracking(-0.8)
                         .padding(.bottom, 4)
 
-                    hero(store.day(store.homeAction.dayID))
+                    let featured = store.day(store.homeAction.dayID)
+                    if layout == .journal { JournalWeek() }
+                    hero(featured)
+                    if layout == .focus && !featured.exercises.isEmpty {
+                        SectionTitle("План тренировки")
+                        VStack(spacing: 0) {
+                            ForEach(featured.exercises) { ex in
+                                Button { preview = ex } label: {
+                                    HStack(spacing: 12) {
+                                        Text(ex.code).font(.subheadline.bold()).foregroundStyle(theme.acc)
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(ex.name).font(.subheadline.bold()).foregroundStyle(theme.fg)
+                                            Text(ex.prescription).font(.caption).foregroundStyle(theme.mut)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right").foregroundStyle(theme.mut)
+                                    }.padding(14).contentShape(Rectangle())
+                                }.buttonStyle(.plain).multilineTextAlignment(.leading)
+                            }
+                        }.card()
+                    } else if layout == .journal { JournalTrend(day: featured) }
 
-                    ForEach(store.program.days.filter { $0.id != store.suggestedDayID }) { d in
+                    ForEach(store.program.days.filter { $0.id != featured.id }) { d in
                         dayRow(d)
                     }
 
@@ -53,6 +76,10 @@ struct HomeView: View {
                     .environment(\.theme, theme)
                     .preferredColorScheme(theme.isDark ? .dark : .light)
             }
+        }
+        .sheet(item: $preview) { ex in
+            TechniqueSheet(exercise: ex).environment(\.theme, theme)
+                .preferredColorScheme(theme.isDark ? .dark : .light)
         }
         .confirmationDialog(pendingTitle,
                             isPresented: Binding(get: { pendingDayID != nil }, set: { if !$0 { pendingDayID = nil } }),
@@ -102,15 +129,26 @@ struct HomeView: View {
                 }
             }
             HStack(spacing: 14) {
+                if layout == .journal {
                 Text(d.letter)
                     .font(.system(size: 28, weight: .heavy))
                     .frame(width: 58, height: 58)
                     .background(theme.acc.opacity(0.06), in: Circle())
                     .overlay(Circle().strokeBorder(theme.acc.opacity(0.85), lineWidth: 1.4))
                     .foregroundStyle(theme.acc)
+                }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(d.title).font(.system(size: 22, weight: .heavy)).tracking(-0.4)
+                    Text(d.title).font(.system(size: layout == .volt ? 34 : 24, weight: .heavy)).tracking(-0.4)
                     Text(d.subtitle).font(.system(size: 14)).foregroundStyle(theme.mut)
+                }
+                Spacer(minLength: 0)
+                if layout == .volt {
+                    ZStack {
+                        Image(systemName: "dumbbell.fill").font(.system(size: 64, weight: .black)).foregroundStyle(theme.acc)
+                        Image(systemName: "bolt.fill").font(.system(size: 31, weight: .bold)).foregroundStyle(theme.acc).background(theme.s1, in: Circle())
+                    }.rotationEffect(.degrees(-32)).frame(width: 96, height: 82).accessibilityHidden(true)
+                } else if layout == .focus, let ex = d.exercises.first, !ex.isCardio {
+                    ArtImage(name: ex.image + "_1").frame(width: 114, height: 106)
                 }
             }
             metadata(d)
@@ -177,28 +215,17 @@ struct HomeView: View {
 
     private func launchButton(_ action: HomeWorkoutAction) -> some View {
         Button { open(action.dayID) } label: {
-            HStack(spacing: 14) {
-                Image(systemName: action.enabled ? "play.fill" : "plus")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(theme.onAcc)
-                    .offset(x: action.enabled ? 1 : 0)
-                    .frame(width: 50, height: 50)
-                    .background(theme.acc, in: Circle())
-                    .accessibilityHidden(true)
-                Text(action.label)
-                    .font(.system(size: 18, weight: .bold))
-                    .minimumScaleFactor(0.78).lineLimit(2).multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                if action.enabled {
-                    Image(systemName: "arrow.right").font(.system(size: 18, weight: .medium)).accessibilityHidden(true)
+            HStack(spacing: 10) {
+                if layout != .volt { Image(systemName: action.enabled ? "play.fill" : "plus") }
+                Text(action.label).font(.system(size: 18, weight: .bold)).lineLimit(2).minimumScaleFactor(0.8)
+                if layout == .volt {
+                    Spacer(minLength: 0)
+                    Image(systemName: action.enabled ? "play.fill" : "plus")
+                        .frame(width: 46, height: 46).foregroundStyle(theme.acc).background(theme.onAcc, in: Circle())
                 }
             }
-            .foregroundStyle(theme.isDark ? theme.acc : theme.fg)
-            .padding(7).padding(.trailing, 13)
-            .background(LinearGradient(colors: [theme.acc.opacity(0.14), theme.acc.opacity(0.05)],
-                                       startPoint: .top, endPoint: .bottom), in: Capsule())
-            .background(theme.s1, in: Capsule())
-            .overlay(Capsule().strokeBorder(theme.acc.opacity(0.32), lineWidth: 1))
+            .foregroundStyle(theme.onAcc).padding(.leading, layout == .volt ? 22 : 10).padding(.trailing, 9)
+            .frame(maxWidth: .infinity, minHeight: 62).background(theme.acc, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

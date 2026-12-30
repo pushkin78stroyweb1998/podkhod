@@ -5,7 +5,8 @@ import UserNotifications
 struct SettingsView: View {
     @Environment(WorkoutStore.self) private var store
     @Environment(\.theme) private var theme
-    @AppStorage("themeID") private var themeID = "graphite"
+    @AppStorage("themeID") private var themeID = "neon"
+    @AppStorage("styleID") private var styleID = "volt"
     @AppStorage("soundOn") private var soundOn = true
     @AppStorage("hapticsOn") private var hapticsOn = true
     @AppStorage("ticksOn") private var ticksOn = true
@@ -47,42 +48,8 @@ struct SettingsView: View {
                         .buttonStyle(.plain)
                     }
 
-                    SectionTitle("Тема оформления")
-                    HStack(spacing: 6) {
-                        ForEach(AppTheme.all) { t in
-                            Button {
-                                withAnimation(.easeInOut(duration: 0.3)) { themeID = t.id }
-                            } label: {
-                                VStack(spacing: 6) {
-                                    Capsule()
-                                        .fill(t.bg)
-                                        .overlay(
-                                            Capsule().strokeBorder(t.line, lineWidth: 1)
-                                        )
-                                        .overlay(alignment: .bottom) {
-                                            HStack(spacing: 4) {
-                                                Circle().fill(t.acc).frame(width: 13, height: 13)
-                                                Circle().fill(t.rest).frame(width: 13, height: 13)
-                                            }
-                                            .padding(.bottom, 9)
-                                        }
-                                        .frame(height: 58)
-                                        .overlay(
-                                            Capsule()
-                                                .strokeBorder(themeID == t.id ? theme.acc : Color.clear, lineWidth: 3)
-                                                .padding(-4)
-                                        )
-                                    Text(t.name)
-                                        .font(.system(size: 11, weight: themeID == t.id ? .bold : .regular))
-                                        .foregroundStyle(themeID == t.id ? theme.fg : theme.mut)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .frame(maxWidth: .infinity)
-                        }
-                    }
-                    .padding(.horizontal, 4)
-                    .padding(.top, 4)
+                    SectionTitle("Оформление")
+                    AppearanceMenu(styleID: styleID, themeID: $themeID)
 
                     SectionTitle("Управление и данные")
                     VStack(spacing: 8) {
@@ -100,7 +67,8 @@ struct SettingsView: View {
                         toggleRow("Сигналы 3-2-1 в конце отдыха", $ticksOn)
                         toggleRow("Не гасить экран на тренировке", $keepAwake)
                         toggleRow("Отдых сразу после «Стоп»", $autoRest)
-                        toggleRow("Таймер на экране блокировки", $liveActivityOn)
+                        toggleRow("Управление на экране блокировки", $liveActivityOn)
+                            .onChange(of: liveActivityOn) { _, _ in store.resyncActivity() }
                     }
 
                     SectionTitle("Программа")

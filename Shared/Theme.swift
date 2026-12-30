@@ -48,6 +48,14 @@ struct AppTheme: Identifiable {
                  bg: Color(hex: 0x06182A), s1: Color(hex: 0x0C2338), s2: Color(hex: 0x133049), line: Color(hex: 0x1C3B57),
                  fg: Color(hex: 0xE8F4FF), mut: Color(hex: 0x7FA3C0), acc: Color(hex: 0x22D3EE), onAcc: Color(hex: 0x03222A),
                  rest: Color(hex: 0xA78BFA), onRest: Color(hex: 0x1A0F3A), stop: Color(hex: 0xFB7185)),
+        AppTheme(id: "indigo", name: "Индиго", isDark: false,
+                 bg: Color(hex: 0xF8F7F3), s1: Color(hex: 0xFFFFFF), s2: Color(hex: 0xE8E7FC), line: Color(hex: 0xDFDFE9),
+                 fg: Color(hex: 0x191A2F), mut: Color(hex: 0x606072), acc: Color(hex: 0x4944D9), onAcc: Color(hex: 0xFFFFFF),
+                 rest: Color(hex: 0x4944D9), onRest: Color(hex: 0xFFFFFF), stop: Color(hex: 0xCC413F)),
+        AppTheme(id: "mint", name: "Мята", isDark: true,
+                 bg: Color(hex: 0x081721), s1: Color(hex: 0x102733), s2: Color(hex: 0x173540), line: Color(hex: 0x25404C),
+                 fg: Color(hex: 0xEDF6FB), mut: Color(hex: 0x9DB6C5), acc: Color(hex: 0x57EFCA), onAcc: Color(hex: 0x07271F),
+                 rest: Color(hex: 0x57EFCA), onRest: Color(hex: 0x07271F), stop: Color(hex: 0xFF947A)),
     ]
 
     static func byID(_ id: String) -> AppTheme {

@@ -7,9 +7,8 @@ struct PodkhodApp: App {
     @State private var store: WorkoutStore
 
     init() {
-        let value = DemoSeed.storeIfRequested() ?? WorkoutStore.live()
+        let value = DemoSeed.storeIfRequested() ?? WorkoutRuntime.shared
         _store = State(initialValue: value)
-        if DemoSeed.screen == nil { NotificationDelegate.shared.connect(value) }
     }
 
     var body: some Scene {
@@ -20,10 +19,18 @@ struct PodkhodApp: App {
     }
 }
 
+@MainActor enum WorkoutRuntime {
+    static let shared: WorkoutStore = {
+        let store = WorkoutStore.live()
+        NotificationDelegate.shared.connect(store)
+        return store
+    }()
+}
+
 struct RootView: View {
     @Environment(WorkoutStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("themeID") private var themeID = "graphite"
+    @AppStorage("themeID") private var themeID = "neon"
     @State private var tab = DemoSeed.initialTab
     private let ticker = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
 
@@ -52,6 +59,7 @@ struct RootView: View {
         .safeAreaInset(edge: .top) {
             if let message = store.storageWarning { Text(message).font(.footnote).padding(10).background(.red).foregroundStyle(.white) }
         }
+        .onChange(of: themeID) { _, _ in store.resyncActivity() }
         .onReceive(ticker) { _ in store.tick() }
         .onOpenURL { url in _ = store.handleURL(url) }
         .onChange(of: scenePhase) { _, newPhase in
