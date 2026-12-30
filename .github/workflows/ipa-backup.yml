@@ -1,0 +1,47 @@
+name: iOS device package (manual backup)
+'on':
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: ipa-backup-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Generate project
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+      - name: Package app and Live Activity
+        run: |
+          set -euo pipefail
+          mkdir -p build/ipa/Payload
+          xcodebuild build -project Podkhod.xcodeproj -scheme Podkhod -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tee build/device.log | grep -E 'error:|\*\* BUILD'
+          grep -q 'BUILD SUCCEEDED' build/device.log
+          cp -R build/device/Build/Products/Release-iphoneos/Podkhod.app build/ipa/Payload/
+          APP=build/ipa/Payload/Podkhod.app
+          codesign --force --sign - "$APP/PlugIns/PodkhodWidgets.appex"
+          codesign --force --sign - --entitlements App/Podkhod.entitlements "$APP"
+          codesign -d --entitlements - "$APP" 2>&1 | grep -q healthkit
+          (cd build/ipa && zip -qry ../Podkhod-unsigned.ipa Payload)
+          unzip -tq build/Podkhod-unsigned.ipa
+          shasum -a 256 build/Podkhod-unsigned.ipa
+      - name: Upload IPA for one day
+        uses: actions/upload-artifact@v7
+        with:
+          name: Podkhod-device
+          path: build/Podkhod-unsigned.ipa
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
